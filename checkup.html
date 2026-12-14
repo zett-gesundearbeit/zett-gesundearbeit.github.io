@@ -33,21 +33,22 @@
     </section>
 
     <section class="setup-panel panel" id="setup-view" aria-labelledby="setup-title">
-      <p class="eyebrow">Vor dem Start</p>
+      <p class="eyebrow" id="setup-eyebrow">Vor dem Start</p>
       <h2 id="setup-title">Wähle deine Checkvariante</h2>
-      <p>Deine Antworten werden nur während dieses Checks im Arbeitsspeicher gehalten.</p>
+      <p id="setup-description">Deine Antworten werden nur während dieses Checks im Arbeitsspeicher gehalten.</p>
       <div class="setup-variants" id="setup-variants"></div>
+      <button class="text-button setup-other-mode" type="button" id="choose-other-mode" hidden>Andere Checkvariante wählen</button>
       <fieldset class="context-question">
         <legend>Wo arbeitest du überwiegend? <span>(freiwillig, nicht bewertet)</span></legend>
         <div class="choice-grid" id="context-options"></div>
       </fieldset>
-      <button class="button" type="button" id="begin-check" disabled>Check auswählen</button>
+      <button class="button" type="button" id="begin-check" disabled>Los geht's</button>
     </section>
 
     <section class="quiz-panel panel" id="quiz-view" aria-labelledby="question-title" hidden>
       <div class="quiz-topline">
         <span id="variant-label"></span>
-        <button class="text-button" type="button" id="change-mode">Checkvariante ändern</button>
+        <button class="text-button" type="button" id="change-mode">Andere Checkvariante wählen</button>
       </div>
       <div class="progress-label">
         <span id="question-counter" aria-live="polite"></span>
@@ -74,77 +75,81 @@
       <div class="result-heading">
         <p class="eyebrow" id="result-variant"></p>
         <h2 id="result-title" tabindex="-1"></h2>
-        <p id="result-summary"></p>
+        <p id="result-summary" aria-live="polite"></p>
+        <div id="review-guidance" class="review-guidance" hidden></div>
       </div>
-      <aside class="deepening-prompt" id="deepen-prompt" hidden>
-        <h3>Möchtest du deinen Arbeitsplatz noch genauer unter die Lupe nehmen?</h3>
-        <p>Deine bisherigen Antworten kannst du übernehmen. Mit fünf weiteren Fragen und gegebenenfalls kurzen Zusatzfragen erhältst du eine ausführlichere Auswertung.</p>
-        <button class="button" type="button" id="deepen-check">Check vertiefen</button>
-      </aside>
+
+      <aside class="context-note" id="context-note" hidden></aside>
+      <section class="result-section priority-section" aria-labelledby="priority-title" id="priority-section" hidden>
+        <h3 id="priority-title">Die wichtigsten nächsten Schritte</h3>
+        <div class="action-list" id="priority-actions"></div>
+      </section>
 
       <section class="result-section" aria-labelledby="areas-title">
         <h3 id="areas-title">Deine Prüfbereiche</h3>
         <div class="area-list" id="area-results"></div>
       </section>
-      <section class="result-section" aria-labelledby="self-actions-title" id="self-actions-section" hidden>
-        <h3 id="self-actions-title">Das kannst du selbst ausprobieren</h3>
-        <div class="action-list" id="self-actions"></div>
-      </section>
-      <section class="result-section" aria-labelledby="team-actions-title" id="team-actions-section" hidden>
-        <h3 id="team-actions-title">Das kannst du im Team oder Betrieb ansprechen</h3>
-        <div class="action-list" id="team-actions"></div>
-      </section>
+      <details class="additional-actions" id="additional-actions" hidden>
+        <summary>Weitere Empfehlungen</summary>
+        <div class="action-list" id="additional-action-list"></div>
+      </details>
+
+      <aside class="deepening-prompt" id="deepen-prompt" hidden>
+        <h3>Deinen Check vertiefen</h3>
+        <p>Deine zehn bisherigen Antworten wurden übernommen. Ergänze fünf Hauptfragen und passende Zusatzfragen für eine genauere Auswertung.</p>
+        <button class="button" type="button" id="deepen-check">Check vertiefen</button>
+      </aside>
+
       <section class="result-section" aria-labelledby="products-title" id="products-section" hidden>
         <h3 id="products-title">Diese Hilfsmittel könntest du ausprobieren</h3>
         <p class="section-intro">Erst Einstellungen und Arbeitsorganisation prüfen. Hilfsmittel sind optionale Ergänzungen und nicht für alle gleichermaßen geeignet.</p>
         <div class="product-list" id="product-results"></div>
         <p><a href="https://ergo-thek.booqableshop.com/collections/ergothek" target="_blank" rel="noopener noreferrer">Alle Hilfsmittel in der ERGOthek ansehen</a></p>
       </section>
-      <details class="additional-actions" id="additional-actions" hidden>
-        <summary>Weitere erkannte Verbesserungspunkte</summary>
-        <div class="action-list" id="additional-action-list"></div>
-      </details>
 
-      <section class="result-section" aria-labelledby="plan-title" id="plan-section" hidden>
-        <h3 id="plan-title">Dein Maßnahmenplan</h3>
-        <p class="section-intro">Notiere, was du ausprobieren möchtest und wann du die Veränderung erneut prüfst. Die Notizen werden nicht gespeichert.</p>
-        <div class="plan-table-wrap">
-          <table class="plan-table">
-            <thead><tr><th>Was möchte ich verändern?</th><th>Wer kann mich unterstützen?</th><th>Bis wann möchte ich es ausprobieren?</th><th>Wann prüfe ich die Veränderung erneut?</th></tr></thead>
-            <tbody id="plan-rows"></tbody>
-          </table>
-        </div>
-      </section>
+      <details class="plan-section" id="plan-section" hidden>
+        <summary id="plan-title">Dein persönlicher Maßnahmenplan</summary>
+        <p class="section-intro">Wähle Maßnahmen aus, ergänze eigene Ideen und trage nur dann Termine ein, wenn du sie selbst festlegen möchtest. Deine Änderungen werden nicht gespeichert.</p>
+        <div class="plan-list" id="plan-rows"></div>
+        <form class="custom-action-form" id="custom-action-form">
+          <label for="custom-action-input">Eigene Maßnahme ergänzen</label>
+          <div class="custom-action-controls">
+            <input id="custom-action-input" name="custom-action" type="text" autocomplete="off" maxlength="180">
+            <button class="button button-outline" type="submit">Maßnahme hinzufügen</button>
+          </div>
+        </form>
+      </details>
 
       <details class="answer-review" id="answer-review">
         <summary>Antworten ansehen und ändern</summary>
         <ol id="answer-list"></ol>
       </details>
 
+      <section class="notes-area result-section" aria-labelledby="notes-title">
+        <h3 id="notes-title">Notizen und PDF</h3>
+        <label for="personal-notes">Deine persönlichen Notizen</label>
+        <textarea id="personal-notes" rows="4" placeholder="Notizen werden nicht gespeichert."></textarea>
+        <div class="result-buttons">
+          <button class="button" type="button" id="print-results">Als PDF speichern</button>
+          <button class="button button-outline" type="button" id="restart-check">Check neu starten</button>
+          <a class="button button-outline" href="index.html#check-auswahl">Zur Startseite</a>
+        </div>
+        <p class="disclaimer">Bei bestehenden Beschwerden kann dieser Check keine medizinische Einschätzung ersetzen. Wende dich an eine dafür zuständige betriebliche oder medizinische Ansprechperson.</p>
+      </section>
       <section class="result-section sources-in-results" aria-labelledby="source-results-title">
         <h3 id="source-results-title">Fachliche Grundlagen</h3>
         <p>Der Check ist eine wissenschaftlich und fachlich orientierte Selbstüberprüfung. Er ist kein wissenschaftlich validierter Fragebogen und ersetzt keine Gefährdungsbeurteilung, arbeitsmedizinische Vorsorge, medizinische Diagnose oder individuelle ergonomische Beratung.</p>
         <div id="result-sources"></div>
         <p id="brochure-result-link" hidden><a href="" id="brochure-result-anchor">Zur Praxisbroschüre</a></p>
       </section>
-      <section class="notes-area">
-        <label for="personal-notes">Meine persönlichen Notizen</label>
-        <textarea id="personal-notes" rows="4" placeholder="Notizen werden nicht gespeichert."></textarea>
-      </section>
-      <div class="result-buttons">
-        <button class="button" type="button" id="print-results">Als PDF speichern</button>
-        <button class="button button-outline" type="button" id="restart-check">Check neu starten</button>
-        <a class="button button-outline" href="index.html#check-auswahl">Zur Startseite</a>
-      </div>
-      <p class="disclaimer">Bei bestehenden Beschwerden kann dieser Check keine medizinische Einschätzung ersetzen. Wende dich an eine dafür zuständige betriebliche oder medizinische Ansprechperson.</p>
     </section>
   </main>
   <footer class="site-footer">
     <div class="container footer-row">
       <span>ZeTT · Gesunde Arbeit</span>
       <nav class="footer-links" aria-label="Fußzeilennavigation">
-        <a href="impressum.html">Impressum</a>
-        <a href="datenschutz.html">Datenschutz</a>
+        <a href="https://www.zett-thueringen.de/impressum/" target="_blank" rel="noopener noreferrer">Impressum</a>
+        <a href="https://www.uni-jena.de/20095/datenschutz" target="_blank" rel="noopener noreferrer">Datenschutz</a>
       </nav>
     </div>
   </footer>
