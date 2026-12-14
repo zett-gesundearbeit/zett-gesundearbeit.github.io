@@ -2,9 +2,9 @@
 
 (() => {
   const equipmentAnswers = (descriptions) => [
-    { id: "yes", label: "Ja, problemlos", detail: descriptions.yes, rating: "good" },
-    { id: "partly", label: "Teilweise", detail: descriptions.partly, rating: "improve" },
-    { id: "no", label: "Nein", detail: descriptions.no, rating: "change" },
+    { id: "yes", label: descriptions.yesLabel || "Ja, problemlos", detail: descriptions.yes, rating: "good" },
+    { id: "partly", label: descriptions.partlyLabel || "Teilweise", detail: descriptions.partly, rating: "improve" },
+    { id: "no", label: descriptions.noLabel || "Nein", detail: descriptions.no, rating: "change" },
     { id: "unsure", label: "Kann ich gerade nicht beurteilen", detail: "Ich möchte die Situation erst noch prüfen.", rating: "unknown" }
   ];
 
@@ -13,7 +13,7 @@
     { id: "often", label: "Häufig", detail: descriptions.often, rating: "good" },
     { id: "sometimes", label: "Gelegentlich", detail: descriptions.sometimes, rating: "improve" },
     { id: "rarely", label: "Selten oder nie", detail: descriptions.rarely, rating: "change" },
-    { id: "unsure", label: "Kann ich nicht beurteilen", detail: "Ich kann mein typisches Verhalten gerade nicht einschätzen.", rating: "unknown" }
+    { id: "unsure", label: "Kann ich nicht beurteilen", detail: descriptions.unsure || "Ich kann mein typisches Verhalten gerade nicht einschätzen.", rating: "unknown" }
   ];
 
   const issueOptions = {
@@ -140,6 +140,245 @@
     }
   };
 
+  const causeRecommendations = {
+    f7: {
+      far: {
+        title: "Maus näher an die Tastatur legen",
+        why: "Du hast angegeben, dass die Maus zu weit entfernt liegt.",
+        self: "Lege die Maus unmittelbar neben die Tastatur und prüfe, ob dein Oberarm entspannt bleibt.",
+        team: "Prüft, ob die Tastaturanordnung mehr Platz für die Maus lässt.",
+        success: "Du erreichst die Maus ohne weites Greifen.",
+        productIds: []
+      },
+      shape: {
+        title: "Andere Mausform ausprobieren",
+        why: "Du hast die Form der Maus als unangenehm beschrieben.",
+        self: "Vergleiche bei einer typischen Aufgabe eine andere Mausform. Ein Trackball kann eine weitere Möglichkeit sein.",
+        team: "Bitte um eine Gelegenheit, unterschiedliche Zeigegeräte auszuprobieren.",
+        success: "Du kannst die Maus locker greifen und sicher bedienen.",
+        productIds: ["mouseShape", "trackball"]
+      },
+      grip: {
+        title: "Mausgröße und Griff vergleichen",
+        why: "Du hast angegeben, dass du die Maus fest greifen musst.",
+        self: "Prüfe, ob Größe und Form deiner Maus zu deiner Hand passen. Vergleiche bei Bedarf ein anderes Modell.",
+        team: "Besprich, ob du eine andere Mausgröße ausprobieren kannst.",
+        success: "Du bedienst die Maus mit lockerem Griff.",
+        productIds: ["mouseShape"]
+      },
+      hand: {
+        title: "Handhaltung bei der Mausbedienung verändern",
+        why: "Du hast eine unangenehme Handhaltung bei der Mausbedienung ausgewählt.",
+        self: "Lege die Maus näher heran und vergleiche bei Bedarf eine andere Form oder einen Trackball.",
+        team: "Prüft, ob Anordnung oder Form des Zeigegeräts angepasst werden kann.",
+        success: "Deine Hand bleibt bei typischen Aufgaben entspannt.",
+        productIds: ["mouseShape", "trackball"]
+      },
+      precision: {
+        title: "Mausbedienung und Zeigergeschwindigkeit prüfen",
+        why: "Du hast angegeben, dass die Mausbedienung unpräzise ist.",
+        self: "Prüfe die Zeigergeschwindigkeit und übe die Bedienung in einer typischen Anwendung.",
+        team: "Bitte bei Bedarf um Unterstützung bei den Geräteeinstellungen.",
+        success: "Du kannst den Zeiger bei üblichen Aufgaben kontrolliert bewegen.",
+        productIds: []
+      }
+    },
+    f11: {
+      forget: {
+        title: "Bewegungsanlässe in den Alltag einbauen",
+        why: "Du hast angegeben, dass du Bewegung im Arbeitsalltag leicht vergisst.",
+        self: "Verknüpfe Bewegung mit einem passenden Anlass. Stehe bei einem Telefonat auf, wenn du dafür keinen Bildschirm brauchst. Eine freiwillige Erinnerung kann dich unterstützen.",
+        team: "Vereinbart im Team passende Bewegungsanlässe, ohne feste Vorgaben für alle.",
+        success: "Du findest im Tagesablauf Gelegenheiten, deine Sitzposition zu verlassen.",
+        productIds: []
+      },
+      no_standing: {
+        title: "Möglichkeiten für passende Tätigkeiten finden",
+        why: "Du hast angegeben, dass dir eine geeignete Möglichkeit zum Arbeiten im Stehen fehlt.",
+        self: "Prüfe vorhandene Ausstattung und überlege, welche Aufgaben sich sicher im Stehen erledigen lassen.",
+        team: "Besprich, ob passende Ausstattung erprobt werden kann. Stehen ist keine Voraussetzung; wähle eine für dich geeignete Bewegung.",
+        success: "Du kennst eine sichere, für dich passende Möglichkeit, deine Position zu verändern.",
+        productIds: []
+      },
+      tasks: {
+        title: "Bewegung mit geeigneten Aufgaben verbinden",
+        why: "Du hast angegeben, dass deine Aufgaben wenig Bewegung zulassen.",
+        self: "Nutze einen kurzen Weg oder erledige eine geeignete Aufgabe im Stehen, wenn du dafür keinen Bildschirm brauchst.",
+        team: "Prüft gemeinsam, ob einzelne Abläufe mehr Bewegungsspielraum zulassen.",
+        success: "Du findest eine Möglichkeit, dich zu bewegen, ohne deine Aufgaben zu erschweren.",
+        productIds: []
+      },
+      meetings: {
+        title: "Abstände zwischen Terminen ermöglichen",
+        why: "Du hast viele aufeinanderfolgende Termine als Hindernis genannt.",
+        self: "Bitte um kurze Übergänge zwischen direkt aufeinanderfolgenden Besprechungen.",
+        team: "Vereinbart kurze Zeitabstände zwischen aufeinanderfolgenden Videobesprechungen.",
+        success: "Zwischen Terminen bleibt Zeit für einen Positionswechsel.",
+        productIds: []
+      },
+      physical: {
+        title: "Bewegung an deine Möglichkeiten anpassen",
+        why: "Du hast körperliche Einschränkungen als Hindernis genannt.",
+        self: "Wähle nur Bewegungen, die für dich angenehm und geeignet sind. Du musst nicht im Stehen arbeiten.",
+        team: "Besprich bei Bedarf individuell passende Anpassungen oder fachliche Beratung.",
+        success: "Du findest eine für dich geeignete Möglichkeit, deine Haltung zu verändern.",
+        productIds: []
+      }
+    },
+    f12: {
+      forget: {
+        title: "Bildschirmfreie Anlässe nutzen",
+        why: "Du hast angegeben, dass du bildschirmfreie Unterbrechungen während der Arbeit vergisst.",
+        self: "Verbinde einen passenden Aufgabenwechsel mit einem kurzen Blick in die Ferne oder einem Gang ohne Bildschirm.",
+        team: "Vereinbart alltagstaugliche Übergänge zwischen Bildschirmaufgaben.",
+        success: "Du nutzt im Tagesablauf eine passende Gelegenheit ohne Bildschirm.",
+        productIds: []
+      },
+      meetings: {
+        title: "Bildschirmfreie Übergänge zwischen Terminen schaffen",
+        why: "Du hast aufeinanderfolgende Termine als Hindernis genannt.",
+        self: "Bitte um kurze Übergänge zwischen direkt aufeinanderfolgenden Besprechungen.",
+        team: "Vereinbart kurze Zeitabstände zwischen aufeinanderfolgenden Videobesprechungen.",
+        success: "Zwischen Terminen gibt es eine kurze bildschirmfreie Übergangszeit.",
+        productIds: []
+      },
+      workload: {
+        title: "Arbeitsmenge und Prioritäten besprechen",
+        why: "Du hast eine hohe Arbeitsmenge oder knappe Fristen genannt.",
+        self: "Sprich an, welche Aufgaben Vorrang haben und welche Fristen realistisch sind.",
+        team: "Besprecht Arbeitsmenge, Prioritäten und realistische Bearbeitungszeiten.",
+        success: "Du weißt, welche Aufgaben Vorrang haben und wann Unterbrechungen möglich sind.",
+        productIds: []
+      },
+      availability: {
+        title: "Erreichbarkeit und Übergänge abstimmen",
+        why: "Du hast dauerhafte Erreichbarkeit als Hindernis genannt.",
+        self: "Prüfe, ob kurze Zeitfenster ohne Bildschirm mit deinen Aufgaben vereinbar sind.",
+        team: "Stimmt Erreichbarkeit und Vertretung für kurze Übergänge gemeinsam ab.",
+        success: "Du kennst eine realistische Möglichkeit für eine kurze Unterbrechung.",
+        productIds: []
+      },
+      options: {
+        title: "Geeignete Unterbrechungen finden",
+        why: "Du hast angegeben, dass dir passende Möglichkeiten fehlen.",
+        self: "Überlege, welche kurze Tätigkeit ohne Bildschirm sich in deinen Ablauf einfügt.",
+        team: "Prüft gemeinsam, welche Arbeitsabläufe kurze Unterbrechungen zulassen.",
+        success: "Du hast eine konkrete bildschirmfreie Tätigkeit für deinen Alltag gefunden.",
+        productIds: []
+      }
+    },
+    f13: {
+      people: {
+        title: "Gespräche und Telefonate besser abstimmen",
+        why: "Du hast Gespräche oder Telefonate im Raum als Störquelle genannt.",
+        self: "Nutze, wenn möglich, einen ruhigeren Platz für Aufgaben, die Konzentration brauchen.",
+        team: "Vereinbart Zeiten oder Bereiche für Gespräche und Telefonate, damit konzentriertes Arbeiten möglich ist.",
+        success: "Du kannst wichtige Aufgaben zeitweise an einem ruhigeren Ort erledigen.",
+        productIds: []
+      },
+      notifications: {
+        title: "Digitale Benachrichtigungen anpassen",
+        why: "Du hast digitale Benachrichtigungen als Störquelle genannt.",
+        self: "Schalte nicht notwendige Hinweise während einer konzentrierten Arbeitsphase aus.",
+        team: "Stimmt gemeinsame Erreichbarkeitsregeln und Zeiten für konzentriertes Arbeiten ab.",
+        success: "Nicht notwendige Benachrichtigungen unterbrechen dich seltener.",
+        productIds: []
+      },
+      questions: {
+        title: "Zeiten für Rückfragen vereinbaren",
+        why: "Du hast spontane Rückfragen als Störquelle genannt.",
+        self: "Schlage kurze Zeitfenster für nicht dringende Rückfragen vor.",
+        team: "Vereinbart, welche Fragen sofort geklärt werden müssen und welche warten können.",
+        success: "Nicht dringende Rückfragen lassen sich bündeln.",
+        productIds: []
+      },
+      switching: {
+        title: "Ähnliche Aufgaben bündeln",
+        why: "Du hast häufig wechselnde Aufgaben als Störquelle genannt.",
+        self: "Bündele, wenn es dein Arbeitsablauf erlaubt, ähnliche Aufgaben.",
+        team: "Prüft, ob Aufgaben und Absprachen weniger häufig wechseln können.",
+        success: "Du kannst zusammenhängende Aufgaben mit weniger Wechseln bearbeiten.",
+        productIds: []
+      },
+      retreat: {
+        title: "Ruhige Arbeitsmöglichkeiten abstimmen",
+        why: "Du hast fehlende Rückzugsmöglichkeiten als Hindernis genannt.",
+        self: "Prüfe, ob es für konzentrierte Aufgaben einen ruhigeren Platz oder eine passende Zeit gibt.",
+        team: "Besprecht nutzbare Rückzugsorte oder gemeinsame Ruhezeiten.",
+        success: "Du kennst eine Möglichkeit, bei Bedarf ruhiger zu arbeiten.",
+        productIds: []
+      }
+    },
+    f14: {
+      notifications: {
+        title: "Konzentrationszeiten und Benachrichtigungen abstimmen",
+        why: "Du hast digitale Benachrichtigungen als Hindernis für konzentriertes Arbeiten genannt.",
+        self: "Schalte nicht notwendige Hinweise für eine passende Arbeitsphase aus.",
+        team: "Stimmt Zeiten für konzentriertes Arbeiten und Erreichbarkeit gemeinsam ab.",
+        success: "Du kannst eine typische Aufgabe mit weniger digitalen Unterbrechungen bearbeiten.",
+        productIds: []
+      },
+      people: {
+        title: "Gespräche und Rückfragen zeitlich abstimmen",
+        why: "Du hast Gespräche oder spontane Rückfragen als Hindernis genannt.",
+        self: "Schlage Zeiten für nicht dringende Rückfragen vor.",
+        team: "Vereinbart Rückfragezeiten und Gesprächsbereiche für konzentriertes Arbeiten.",
+        success: "Nicht dringende Gespräche unterbrechen dich seltener.",
+        productIds: []
+      },
+      switching: {
+        title: "Aufgabenwechsel verringern",
+        why: "Du hast häufig wechselnde Aufgaben als Hindernis genannt.",
+        self: "Bündele ähnliche Aufgaben, wenn es dein Arbeitsablauf zulässt.",
+        team: "Prüft, ob Prioritäten und Zuständigkeiten klarer abgestimmt werden können.",
+        success: "Du kannst ähnliche Aufgaben zusammenhängend erledigen.",
+        productIds: []
+      },
+      retreat: {
+        title: "Ruhige Arbeitsphasen ermöglichen",
+        why: "Du hast fehlende Rückzugsmöglichkeiten als Hindernis genannt.",
+        self: "Prüfe, ob eine ruhigere Zeit oder ein anderer Arbeitsplatz für konzentrierte Aufgaben verfügbar ist.",
+        team: "Besprecht Rückzugsmöglichkeiten oder gemeinsame Ruhezeiten.",
+        success: "Du kennst eine realistische Möglichkeit für eine ruhigere Arbeitsphase.",
+        productIds: []
+      },
+      workload: {
+        title: "Parallele Aufgaben priorisieren",
+        why: "Du hast viele parallele Aufgaben als Hindernis genannt.",
+        self: "Kläre, welche Aufgabe zuerst erledigt werden soll.",
+        team: "Besprecht Arbeitsmenge, Prioritäten und realistische Bearbeitungszeiten.",
+        success: "Du weißt, welche Aufgabe Vorrang hat.",
+        productIds: []
+      }
+    },
+    f15: {
+      meetings: {
+        title: "Terminabstände ermöglichen",
+        why: "Du hast aufeinanderfolgende Termine als Hindernis genannt.",
+        self: "Bitte um kurze Übergänge zwischen direkt aufeinanderfolgenden Besprechungen.",
+        team: "Vereinbart kurze Zeitabstände zwischen aufeinanderfolgenden Videobesprechungen.",
+        success: "Zwischen Terminen bleibt Zeit für eine kurze Erholung oder Bewegung.",
+        productIds: []
+      },
+      workload: {
+        title: "Arbeitsmenge und Fristen abstimmen",
+        why: "Du hast hohe Arbeitsmenge oder knappe Fristen als Hindernis genannt.",
+        self: "Besprich, welche Aufgaben Vorrang haben und welche Fristen realistisch sind.",
+        team: "Stimmt Arbeitsmenge, Prioritäten und realistische Bearbeitungszeiten ab.",
+        success: "Die vereinbarten Prioritäten und Fristen lassen kurze Übergänge zu.",
+        productIds: []
+      },
+      unplanned: {
+        title: "Ungeplante Aufgaben besser einordnen",
+        why: "Du hast ungeplante Aufgaben und Unterbrechungen als Hindernis genannt.",
+        self: "Kläre bei neuen Aufgaben, ob sie sofort erledigt werden müssen.",
+        team: "Vereinbart, wie ungeplante Aufgaben priorisiert und verteilt werden.",
+        success: "Neue Aufgaben verdrängen geplante Arbeit nicht automatisch.",
+        productIds: []
+      }
+    }
+  };
+
   const categories = {
     sitting: { id: "sitting", title: "Sitzen und Arbeitsplatzgestaltung" },
     screen: { id: "screen", title: "Bildschirm, Sehen und Beleuchtung" },
@@ -151,11 +390,15 @@
   const questions = [
     {
       id: "f1", category: "sitting", type: "equipment",
+      shortLabel: "Fußkontakt",
       title: "Kannst du beide Füße vollständig und bequem auf dem Boden oder einer Fußstütze abstellen?",
       help: "Setze dich so hin, wie du normalerweise arbeitest. Achte darauf, ob beide Füße bequem aufliegen und die Sitzkante nicht in die Kniekehlen drückt.",
       answers: equipmentAnswers({
-        yes: "Beide Füße stehen bequem auf.",
-        partly: "Ein Fuß oder beide Füße stehen nicht durchgehend bequem auf.",
+        yesLabel: "Ja, beide Füße",
+        yes: "Beide Füße stehen bequem auf dem Boden oder einer Fußstütze.",
+        partlyLabel: "Nur ein Fuß oder nicht immer",
+        partly: "Ein Fuß hat keinen bequemen Kontakt oder beide Füße liegen nicht immer auf.",
+        noLabel: "Nein, kein vollständiger Fußkontakt",
         no: "Beide Füße haben keinen vollständigen, bequemen Kontakt."
       }),
       followUpId: "f1FootContact",
@@ -170,6 +413,7 @@
     },
     {
       id: "f2", category: "sitting", type: "equipment",
+      shortLabel: "Beweglichkeit des Bürostuhls",
       title: "Kannst du deine Sitzposition bequem verändern und dich dabei von deiner Rückenlehne unterstützen lassen?",
       help: "Wechsle kurz zwischen einer aufrechten und einer leicht zurückgelehnten Haltung. Eine einzige starre Sitzhaltung ist nicht das Ziel.",
       answers: equipmentAnswers({
@@ -189,6 +433,7 @@
     },
     {
       id: "f3", category: "sitting", type: "equipment",
+      shortLabel: "Unterarmauflage",
       title: "Kannst du deine Unterarme beim Arbeiten ablegen, ohne die Schultern hochzuziehen?",
       help: "Lege die Unterarme auf den Tisch oder vorhandene Armlehnen. Du solltest dafür weder die Schultern anheben noch dich nach vorne beugen müssen.",
       answers: equipmentAnswers({
@@ -207,8 +452,9 @@
     },
     {
       id: "f4", category: "screen", type: "equipment",
+      shortLabel: "Bildschirmposition",
       title: "Kannst du auf deinen Bildschirm schauen, ohne deinen Kopf dauerhaft unangenehm halten zu müssen?",
-      help: "Öffne ein häufig genutztes Dokument und beobachte deine übliche Sitzposition. Ein leicht gesenkter Blick ist in Ordnung.",
+      help: "Öffne ein häufig genutztes Dokument und beobachte deine übliche Sitzposition. Achte zum Beispiel darauf, ob du den Kopf dauerhaft zur Seite drehst, das Kinn anhebst, den Kopf stark nach unten neigst oder dich zum Bildschirm vorbeugst. Ein leicht gesenkter Blick ist in Ordnung.",
       answers: equipmentAnswers({
         yes: "Mein Kopf bleibt beim Lesen und Arbeiten entspannt.",
         partly: "Bei manchen Aufgaben halte ich den Kopf ungünstig.",
@@ -225,6 +471,7 @@
     },
     {
       id: "f5", category: "screen", type: "equipment",
+      shortLabel: "Lesbarkeit",
       title: "Kannst du Texte und Zahlen auf deinem Bildschirm gut lesen, ohne dich nach vorne beugen zu müssen?",
       help: "Prüfe ein Dokument oder eine typische Anwendung in deiner üblichen Arbeitsposition. Achte darauf, ob du zum Lesen näher heranrücken musst.",
       answers: equipmentAnswers({
@@ -243,6 +490,7 @@
     },
     {
       id: "f6", category: "screen", type: "equipment",
+      shortLabel: "Beleuchtung und Blendung",
       title: "Ist dein Arbeitsplatz ausreichend beleuchtet, ohne dass Blendung oder Spiegelungen stören?",
       help: "Achte auf Fenster, Leuchten und Reflexionen am Bildschirm. Auch Unterlagen sollten bei deiner üblichen Beleuchtung gut lesbar sein.",
       answers: equipmentAnswers({
@@ -262,6 +510,7 @@
     },
     {
       id: "f7", category: "input", type: "equipment",
+      shortLabel: "Mausbedienung",
       title: "Kannst du deine Maus bequem bedienen, ohne den Arm weit vom Körper wegführen zu müssen?",
       help: "Bewege die Maus wie bei einer typischen Aufgabe. Achte darauf, ob die Maus nahe an der Tastatur liegt und dein Oberarm entspannt bleibt.",
       answers: equipmentAnswers({
@@ -281,6 +530,7 @@
     },
     {
       id: "f8", category: "input", type: "equipment",
+      shortLabel: "Tastatur und Handhaltung",
       title: "Kannst du mit entspannten Händen und weitgehend geraden Handgelenken tippen?",
       help: "Tippe einen kurzen Satz. Achte darauf, ob die Tastatur nah genug liegt und deine Handgelenke nicht deutlich nach oben, unten oder zur Seite abknicken.",
       answers: equipmentAnswers({
@@ -299,6 +549,7 @@
     },
     {
       id: "f9", category: "input", type: "equipment",
+      shortLabel: "Laptop-Arbeitsplatz",
       title: "Wenn du länger am Laptop arbeitest: Kannst du den Bildschirm unabhängig von der Tastatur aufstellen?",
       help: "Eine getrennte Positionierung gelingt zum Beispiel mit Laptopständer sowie externer Tastatur und Maus. Wenn du nicht länger am Laptop arbeitest, wähle „Betrifft mich nicht“.",
       answers: [
@@ -320,13 +571,14 @@
     },
     {
       id: "f10", category: "movement", type: "habit",
+      shortLabel: "Wechsel der Sitzhaltung",
       title: "Veränderst du während der Arbeit regelmäßig deine Sitzhaltung?",
-      help: "Denke an einen typischen Arbeitstag. Gemeint sind bequeme Haltungswechsel während du arbeitest – nicht ein vorgeschriebener Sitz-Steh-Rhythmus.",
+      help: "Denke an deinen letzten typischen Arbeitstag. Ist deine Sitzhaltung dabei immer gleich geblieben oder hast du sie zwischendurch verändert? Zum Beispiel kannst du dich einmal anlehnen, später wieder aufrechter sitzen oder deine Beine anders positionieren. Es gibt keinen vorgeschriebenen Sitz-Steh-Rhythmus.",
       answers: frequencyAnswers({
-        always: "Ich verändere meine Haltung im Arbeitsfluss regelmäßig.",
-        often: "Ich wechsle meine Sitzhaltung häufig.",
-        sometimes: "Ich bleibe oft lange in derselben Sitzhaltung.",
-        rarely: "Ich sitze fast immer in derselben Position."
+        always: "Ich habe meine Sitzhaltung im Tagesverlauf fast immer verändert.",
+        often: "An den meisten Arbeitstagen habe ich meine Sitzhaltung mehrmals verändert.",
+        sometimes: "Ich habe meine Sitzhaltung nur manchmal verändert.",
+        rarely: "Ich saß meist lange in derselben Haltung."
       }),
       recommendation: {
         title: "Haltungswechsel im Arbeitsalltag erleichtern",
@@ -339,13 +591,15 @@
     },
     {
       id: "f11", category: "movement", type: "habit",
+      shortLabel: "Sitzunterbrechungen",
       title: "Unterbrichst du längere Sitzphasen, indem du aufstehst oder dich bewegst?",
-      help: "Denke an einen typischen Arbeitstag. Es gibt keinen festen Wechselrhythmus, der für alle gilt; wichtig ist, ob sich Bewegung in deinen Alltag einbauen lässt.",
+      help: "Denke an deinen letzten typischen Arbeitstag. Es gibt keinen festen Wechselrhythmus, der für alle gilt. Überlege, ob du zwischendurch aufgestanden bist oder dich bewegt hast.",
       answers: frequencyAnswers({
-        always: "Ich stehe regelmäßig auf oder bewege mich zwischendurch.",
-        often: "Ich unterbreche längeres Sitzen häufig.",
-        sometimes: "Ich sitze gelegentlich länger am Stück.",
-        rarely: "Längere Sitzphasen unterbreche ich selten."
+        always: "Ich unterbreche längere Sitzphasen fast immer durch Aufstehen oder Bewegung.",
+        often: "An den meisten Arbeitstagen gelingt mir das mehrmals.",
+        sometimes: "Ich unterbreche längere Sitzphasen nur manchmal.",
+        rarely: "Ich sitze meist längere Zeit ohne Unterbrechung.",
+        unsure: "Ich habe bisher nicht darauf geachtet."
       }),
       followUpId: "f11Movement",
       recommendation: {
@@ -359,12 +613,13 @@
     },
     {
       id: "f12", category: "movement", type: "habit",
+      shortLabel: "Bildschirmfreie Unterbrechungen",
       title: "Unterbrichst du längere Bildschirmphasen durch Tätigkeiten oder Pausen ohne Bildschirm?",
-      help: "Zum Beispiel ein kurzer Gang, ein Gespräch abseits des Monitors oder ein Blick in die Ferne. Der Wechsel vom Computer zum Smartphone zählt nicht als Bildschirmpause.",
+      help: "Denke an deinen letzten typischen Arbeitstag. Beispiele sind ein kurzer Gang, ein Gespräch abseits des Monitors oder ein Blick in die Ferne. Der Wechsel vom Computer zum Smartphone zählt nicht als bildschirmfreie Unterbrechung.",
       answers: frequencyAnswers({
-        always: "Ich lege regelmäßig Tätigkeiten oder kurze Pausen ohne Bildschirm ein.",
-        often: "Ich unterbreche längere Bildschirmphasen häufig.",
-        sometimes: "Im Arbeitsfluss vergesse ich Unterbrechungen gelegentlich.",
+        always: "Ich unterbreche längere Bildschirmphasen fast immer durch eine Tätigkeit oder Pause ohne Bildschirm.",
+        often: "An den meisten Arbeitstagen gelingt mir das mehrmals.",
+        sometimes: "Ich unterbreche längere Bildschirmphasen nur manchmal.",
         rarely: "Ich arbeite meist lange ohne Unterbrechung am Bildschirm."
       }),
       followUpId: "f12Breaks",
@@ -379,13 +634,14 @@
     },
     {
       id: "f13", category: "work", type: "habit",
+      shortLabel: "Geräuschbelastung",
       title: "Kannst du deine Aufgaben erledigen, ohne häufig durch störende Geräusche unterbrochen zu werden?",
-      help: "Denke an Aufgaben, bei denen du lesen, schreiben oder nachdenken musst. Berücksichtige Gespräche, Telefonate und andere Geräuschquellen.",
+      help: "Denke an deinen letzten typischen Arbeitstag und an Aufgaben, bei denen du lesen, schreiben oder nachdenken musst. Berücksichtige Gespräche, Telefonate und andere Geräuschquellen.",
       answers: frequencyAnswers({
-        always: "Geräusche unterbrechen meine Aufgaben fast nie.",
-        often: "Ich kann mich meistens trotz der üblichen Geräusche konzentrieren.",
-        sometimes: "Geräusche unterbrechen mich gelegentlich.",
-        rarely: "Geräusche unterbrechen mich häufig."
+        always: "Ich kann fast immer ohne störende Geräusche arbeiten.",
+        often: "An den meisten Arbeitstagen gelingt mir das.",
+        sometimes: "Nur bei einem Teil meiner Aufgaben gelingt mir das.",
+        rarely: "Ich kann nur selten ohne störende Geräusche arbeiten."
       }),
       followUpId: "f13Noise",
       recommendation: {
@@ -399,13 +655,14 @@
     },
     {
       id: "f14", category: "work", type: "habit",
-      title: "Kannst du dich bei deiner Arbeit ausreichend lange auf eine Aufgabe konzentrieren?",
-      help: "Denke an eine typische Aufgabe. Gemeint ist die Möglichkeit, dich für die nötige Zeit damit zu beschäftigen – nicht, dass du immer störungsfrei arbeiten musst.",
+      shortLabel: "Konzentration",
+      title: "Wie häufig kannst du dich bei deiner Arbeit ausreichend lange auf eine Aufgabe konzentrieren?",
+      help: "Denke an deinen letzten typischen Arbeitstag und an Aufgaben, für die du dich eine Weile konzentrieren musst. Es geht darum, wie häufig dir das im Arbeitsalltag gelingt, nicht darum, immer störungsfrei zu arbeiten.",
       answers: frequencyAnswers({
-        always: "Ich kann mich bei meinen Aufgaben fast immer ausreichend konzentrieren.",
-        often: "Meistens habe ich genug Zeit für konzentriertes Arbeiten.",
-        sometimes: "Meine Konzentration wird gelegentlich unterbrochen.",
-        rarely: "Ich kann mich nur selten ausreichend lange auf eine Aufgabe konzentrieren."
+        always: "Ich kann mich fast immer ausreichend lange konzentrieren.",
+        often: "Bei den meisten Aufgaben gelingt mir das.",
+        sometimes: "Nur bei einem Teil meiner Aufgaben gelingt mir das.",
+        rarely: "Ich kann mich nur selten ausreichend lange konzentrieren."
       }),
       followUpId: "f14Focus",
       recommendation: {
@@ -419,13 +676,14 @@
     },
     {
       id: "f15", category: "work", type: "habit",
+      shortLabel: "Zeit für Bewegung und Erholung",
       title: "Lassen deine Arbeitsaufgaben und Termine ausreichend Spielraum für kurze Erholungsphasen und Bewegung?",
-      help: "Betrachte einen typischen Arbeitstag. Es geht darum, ob deine Planung kleine Unterbrechungen zulässt – ohne einen festen Pausenrhythmus vorauszusetzen.",
+      help: "Denke an deinen letzten typischen Arbeitstag. Es geht darum, ob Aufgaben und Termine kurze Erholungsphasen und Bewegung ermöglicht haben – ohne einen festen Pausenrhythmus vorauszusetzen.",
       answers: frequencyAnswers({
-        always: "Meine Planung lässt ausreichend Spielraum.",
-        often: "Meistens kann ich kurze Erholungsphasen einbauen.",
-        sometimes: "An arbeitsreichen Tagen fehlt dafür häufig Zeit.",
-        rarely: "Meine Aufgaben und Termine lassen kaum Spielraum."
+        always: "Meine Aufgaben und Termine ermöglichen mir fast immer kurze Erholungsphasen.",
+        often: "An den meisten Arbeitstagen ist dafür ausreichend Spielraum.",
+        sometimes: "Nur an einem Teil der Arbeitstage bleibt dafür Zeit.",
+        rarely: "Meine Aufgaben und Termine lassen meist kaum Spielraum."
       }),
       followUpId: "f15Workload",
       recommendation: {
@@ -562,7 +820,7 @@
         { title: "Silva et al. (2025): The Impact of Sit-Stand Desks on Full-Day and Work-Based Sedentary Behavior of Office Workers", href: "https://doi.org/10.1177/00187208241305591" },
         { title: "Waongenngarm et al. (2021): Effects of an active break and postural shift intervention", href: "https://doi.org/10.5271/sjweh.3949" },
         { title: "Channak et al. (2024): The effectiveness of a dynamic seat cushion", href: "https://doi.org/10.5271/sjweh.4184" },
-        { title: "Hoe et al. (2018): Ergonomic interventions for preventing work-related musculoskeletal disorders among office workers", href: "https://doi.org/10.1002/14651858.CD008570.pub3" },
+        { title: "Hoe et al. (2018): Ergonomic interventions for preventing work-related musculoskeletal disorders of the upper limb and neck among office workers", href: "https://doi.org/10.1002/14651858.CD008570.pub3" },
         { title: "Luger et al. (2025): Work-break interventions for preventing musculoskeletal symptoms and disorders in healthy workers", href: "https://doi.org/10.1002/14651858.CD012886.pub3" },
         { title: "Brakenridge et al. (2026): Do fixed or personalised sit-stand desk ratios improve lower back pain?", href: "https://doi.org/10.1016/j.apergo.2025.104670" }
       ]
@@ -573,6 +831,7 @@
     categories,
     questions,
     followUps,
+    causeRecommendations,
     products,
     sources,
     quickQuestionIds: ["f1", "f3", "f4", "f5", "f7", "f8", "f11", "f12", "f13", "f15"],

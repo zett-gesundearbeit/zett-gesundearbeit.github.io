@@ -10,7 +10,9 @@
 - `styles/site.css` und `styles/checkup.css` enthalten die responsive Gestaltung und Druckregeln.
 - `.github/tests/checkup-smoke-test.html` führt die Browser-Regressionstests aus. Die Datei muss über einen lokalen HTTP-Server geöffnet werden, damit die eingebetteten Seiten und Assets dieselbe Herkunft verwenden.
 
-Die Schnellcheck-Reihenfolge ist in `CHECKUP_DATA.quickQuestionIds` definiert. Fragen-IDs bleiben stabil; sichtbare Nummern werden anhand der jeweiligen Variante berechnet. Antworten und Arbeitskontext werden nur im JavaScript-Arbeitsspeicher gehalten. Bitte keine Antwortdaten in URLs, Cookies oder Webspeichern ergänzen.
+Die Schnellcheck-Reihenfolge ist in `CHECKUP_DATA.quickQuestionIds` definiert. Fragen-IDs bleiben stabil; sichtbare Nummern werden anhand der jeweiligen Variante berechnet. Beim Vertiefen werden nur die fünf fehlenden Hauptfragen fortlaufend nummeriert; Zusatzfragen zählen nicht als Hauptfragen. Antworten, Arbeitskontext, Notizen und Maßnahmenplan bleiben ausschließlich im JavaScript-Arbeitsspeicher. Bitte keine Antwortdaten in URLs, Cookies oder Webspeichern ergänzen.
+
+Die Auswertung trennt positive, teilweise erfüllte, verbesserungswürdige, nicht beurteilbare und nicht zutreffende Antworten. Nicht gestellte oder übersprungene Zusatzfragen bleiben davon getrennt. `shortLabel` liefert die kompakten Bezeichnungen für Ergebnisbereiche; die vollständigen Fragen stehen weiterhin in der Antwortübersicht. Ursachenspezifische Empfehlungen liegen unter `causeRecommendations` in `scripts/checkup-data.js` und werden in `buildActions()` anhand der ausgewählten Zusatzantworten kombiniert. Hilfsmittel nur bei einem konkreten Bedarf zuordnen. Der ausführliche Maßnahmenplan verwendet die getrennten Felder `action`, `support`, `dueDate`, `successCriterion` und `reviewDate`; alle Änderungen bleiben flüchtig.
 
 Die vorhandenen Arbeitsplatz-Illustrationen in `images/01_...png` bis `images/10_...png` werden im neuen Check nicht eingeblendet. Sie enthalten unter anderem starre Abstands- und Zeitvorgaben sowie pauschale Gesundheits- und Produktivitätsaussagen, die nicht zur aktualisierten, bewusst nicht-diagnostischen Einordnung passen. Die Prüfhilfen stehen deshalb als kurze, situationsbezogene Texte direkt bei den Fragen. Illustrationen erst nach fachlicher Überarbeitung ihrer Aussagen wieder einsetzen.
 
@@ -26,19 +28,19 @@ Erst wenn alle drei Ressourcen geprüft und eingecheckt sind, `brochure.enabled`
 
 ## Produkt- und Quellenpflege
 
-ERGOthek-Hilfsmittel und ihre vorhandenen Produktlinks stehen zentral in `scripts/checkup-data.js` unter `products`. Nur bestätigte Shop-Artikel verlinken; die angezeigten Bezeichnungen bleiben neutral. Zuordnungen zu Antworten werden in `getProductIds()` in `scripts/checkup.js` vorgenommen. Vor einer neuen Zuordnung zuerst Einstellungen und Arbeitsorganisation berücksichtigen und anschließend begründen, warum genau dieses Hilfsmittel ausprobiert werden kann.
+ERGOthek-Hilfsmittel und ihre vorhandenen Produktlinks stehen zentral in `scripts/checkup-data.js` unter `products`. Nur bestätigte Shop-Artikel verlinken; die angezeigten Bezeichnungen bleiben neutral. Zuordnungen zu Antworten werden in `getProductIds()` in `scripts/checkup.js` vorgenommen und auf drei Hilfsmittel begrenzt. Vor einer neuen Zuordnung zuerst Einstellungen und Arbeitsorganisation berücksichtigen und anschließend begründen, warum genau dieses Hilfsmittel ausprobiert werden kann.
 
 Die Quellen sind im selben Datensatz unter `sources` hinterlegt und werden auf der Startseite sowie in der Auswertung ausgegeben. Änderungen an den wissenschaftlichen Aussagen müssen mit der Originalquelle abgeglichen werden. Arbeitsschutzanforderungen, wissenschaftliche Ergebnisse und praktische Empfehlungen nicht gleichsetzen.
 
 ## Lokale Prüfung
 
 1. Repository-Wurzel mit einem lokalen statischen HTTP-Server bereitstellen.
-2. `.github/tests/checkup-smoke-test.html` im Browser öffnen und sicherstellen, dass alle Tests bestanden sind.
-3. Beide Modi, die Vertiefung, die Ergebnisänderung und die Druckansicht zusätzlich visuell kontrollieren.
+2. `.github/tests/checkup-smoke-test.html` im Browser öffnen und sicherstellen, dass alle Tests bestanden sind. Die Suite prüft beide Modi, Vertiefung und Rückwärtsnavigation, Ursachenempfehlungen, Planfelder, Datenschutz, Anker und interne Links, grundlegende Beschriftungen sowie horizontale Überläufe bei 320, 375, 390, 430, 768, 1024, 1366, 1440 und 1920 Pixeln.
+3. Beide Modi, die Vertiefung, geöffnete Ergebnisbereiche, den Maßnahmenplan und die Druckansicht zusätzlich visuell kontrollieren. Die automatisierten Barrierefreiheitstests sind kein vollständiges WCAG-Audit.
 4. Vor einer Veröffentlichung Broschüren- und externe Produktlinks prüfen.
 
 Das Projekt benötigt keinen Build-Schritt. JavaScript-Dateien können zusätzlich mit `node --check` geprüft werden.
 
-## Offene Website-Dateien
+## Rechtliche Hinweise
 
-Die im Footer verknüpften `impressum.html`- und `datenschutz.html`-Seiten sind in diesem Repository nicht vorhanden. Sie wurden hier nicht neu erstellt, da dafür geprüfte, freigegebene Rechtstexte und gegebenenfalls abweichende offizielle Zieladressen benötigt werden. Vor Veröffentlichung müssen die bestehenden Links mit den gültigen ZeTT-Seiten verbunden oder die autorisierten Dateien ergänzt werden.
+Der Footer verlinkt auf die offiziellen Seiten des ZeTT und der Friedrich-Schiller-Universität Jena. Beide HTTPS-Ziele wurden bei der letzten Prüfung mit HTTP 200 erreicht. Rechtstexte werden nicht lokal kopiert oder verändert.

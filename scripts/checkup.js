@@ -7,7 +7,11 @@
 
   const elements = {
     setup: document.getElementById("setup-view"),
+    setupEyebrow: document.getElementById("setup-eyebrow"),
+    setupTitle: document.getElementById("setup-title"),
+    setupDescription: document.getElementById("setup-description"),
     setupVariants: document.getElementById("setup-variants"),
+    chooseOtherMode: document.getElementById("choose-other-mode"),
     contextOptions: document.getElementById("context-options"),
     begin: document.getElementById("begin-check"),
     quiz: document.getElementById("quiz-view"),
@@ -23,11 +27,11 @@
     result: document.getElementById("result-view"),
     resultTitle: document.getElementById("result-title"),
     resultSummary: document.getElementById("result-summary"),
+    reviewGuidance: document.getElementById("review-guidance"),
     areas: document.getElementById("area-results"),
-    selfSection: document.getElementById("self-actions-section"),
-    selfActions: document.getElementById("self-actions"),
-    teamSection: document.getElementById("team-actions-section"),
-    teamActions: document.getElementById("team-actions"),
+    prioritySection: document.getElementById("priority-section"),
+    priorityActions: document.getElementById("priority-actions"),
+    contextNote: document.getElementById("context-note"),
     productsSection: document.getElementById("products-section"),
     products: document.getElementById("product-results"),
     additional: document.getElementById("additional-actions"),
@@ -35,6 +39,8 @@
     deepenPrompt: document.getElementById("deepen-prompt"),
     planSection: document.getElementById("plan-section"),
     planRows: document.getElementById("plan-rows"),
+    customActionForm: document.getElementById("custom-action-form"),
+    customActionInput: document.getElementById("custom-action-input"),
     answers: document.getElementById("answer-list"),
     sources: document.getElementById("result-sources"),
     printVariant: document.getElementById("print-variant"),
@@ -57,6 +63,11 @@
   let currentTask = null;
   let pendingIssueIds = [];
   let editingFromResult = false;
+  let showVariantPicker = false;
+  let isDeepening = false;
+  let deepeningQuestionIds = [];
+  let planItems = Object.create(null);
+  let customActionNumber = 0;
 
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
     "&": "&amp;",
@@ -83,15 +94,36 @@
   };
 
   function renderSetup() {
-    elements.setupVariants.innerHTML = Object.entries(config.variants).map(([id, variant]) => `
-      <label class="setup-variant">
-        <input type="radio" name="check-mode" value="${id}" ${selectedMode === id ? "checked" : ""}>
-        <strong>${escapeHtml(variant.title)}</strong>
-        <span>${escapeHtml(variant.description)}</span>
-        <small>${variant.questionCount} Fragen · ${escapeHtml(variant.time)}</small>
-        <p>${escapeHtml(variant.result)}</p>
-      </label>
-    `).join("");
+    const hasDirectMode = allowedModes.has(selectedMode) && !showVariantPicker;
+    if (hasDirectMode) {
+      const title = selectedMode === "kurz" ? "Dein Schnellcheck" : "Dein ausführlicher Check";
+      const description = selectedMode === "kurz"
+        ? "10 Fragen · ca. 2–3 Minuten"
+        : "15 Fragen und individuelle Zusatzfragen · ca. 5–7 Minuten";
+      elements.setupEyebrow.textContent = "Vor dem Start";
+      elements.setupTitle.textContent = title;
+      elements.setupDescription.textContent = selectedMode === "kurz"
+        ? "Erhalte einen schnellen Überblick und deine wichtigsten Verbesserungsvorschläge."
+        : "Erhalte eine genauere Auswertung mit individuellen Zusatzfragen und persönlichem Maßnahmenplan.";
+      elements.setupVariants.innerHTML = `
+        <div class="selected-variant-summary">
+          <p>${escapeHtml(description)}</p>
+        </div>`;
+      elements.chooseOtherMode.hidden = false;
+    } else {
+      elements.setupEyebrow.textContent = "Vor dem Start";
+      elements.setupTitle.textContent = "Wähle deine Checkvariante";
+      elements.setupDescription.textContent = "Deine Antworten werden nur während dieses Checks im Arbeitsspeicher gehalten.";
+      elements.setupVariants.innerHTML = Object.entries(config.variants).map(([id, variant]) => `
+        <label class="setup-variant">
+          <input type="radio" name="check-mode" value="${id}" ${selectedMode === id ? "checked" : ""}>
+          <strong>${escapeHtml(variant.title)}</strong>
+          <span>${id === "kurz" ? "10 Fragen" : "15 Fragen und individuelle Zusatzfragen"} · ${escapeHtml(variant.time)}</span>
+          <p>${escapeHtml(variant.result)}</p>
+        </label>
+      `).join("");
+      elements.chooseOtherMode.hidden = true;
+    }
     elements.contextOptions.innerHTML = data.contextOptions.map((option) => `
       <label class="context-choice">
         <input type="radio" name="work-context" value="${option.id}" ${context === option.id ? "checked" : ""}>
@@ -99,9 +131,7 @@
       </label>
     `).join("");
     elements.begin.disabled = !selectedMode;
-    elements.begin.textContent = selectedMode
-      ? `${selectedMode === "kurz" ? "Schnellcheck" : "Ausführlichen Check"} starten`
-      : "Check auswählen";
+    elements.begin.textContent = selectedMode ? "Los geht's" : "Check auswählen";
   }
 
   function makeTaskList() {
@@ -125,10 +155,16 @@
     if (!allowedModes.has(mode)) return;
     activeMode = mode;
     selectedMode = mode;
+    showVariantPicker = false;
+    isDeepening = false;
+    deepeningQuestionIds = [];
     if (!preserveAnswers) {
       answers = Object.create(null);
       skippedFollowups = new Set();
       navigationHistory = [];
+      planItems = Object.create(null);
+      customActionNumber = 0;
+      document.getElementById("personal-notes").value = "";
       context = document.querySelector('input[name="work-context"]:checked')?.value || "none";
     } else {
       skippedFollowups = new Set();
@@ -153,21 +189,21 @@
 
   function updateProgress(questionId, isFollowup) {
     const ids = activeQuestionIds();
-    const completed = ids.filter((id) => answers[id]).length;
+    const completed = ids.filter((id) => answers[id]?.answerId).length;
     const percent = Math.round((completed / ids.length) * 100);
     const number = currentQuestionNumber(questionId);
-    const description = isFollowup
-      ? `Zusatzfrage zu Frage ${number} von ${ids.length}; ${completed} von ${ids.length} Hauptfragen beantwortet`
-      : `Frage ${number} von ${ids.length}; ${completed} von ${ids.length} Hauptfragen beantwortet`;
-    elements.counter.textContent = isFollowup
-      ? `Zusatzfrage zu Frage ${number} von ${ids.length} · ${completed} von ${ids.length} Hauptfragen beantwortet`
+    const category = data.categories[getQuestion(questionId).category].title;
+    const mainLabel = isDeepening
+      ? `Ergänzende Frage ${deepeningQuestionIds.indexOf(questionId) + 1} von ${deepeningQuestionIds.length}`
       : `Frage ${number} von ${ids.length}`;
+    const description = `${completed} von ${ids.length} Hauptfragen beantwortet${isFollowup ? `; Zusatzfrage zu ${category}` : ""}`;
+    elements.counter.textContent = isFollowup
+      ? (isDeepening ? `Zusatzfrage · ${category}` : `Zusatzfrage zu Frage ${number} von ${ids.length}`)
+      : mainLabel;
     elements.progress.setAttribute("aria-valuenow", String(percent));
     elements.progress.setAttribute("aria-valuetext", description);
     elements.progressValue.style.width = `${percent}%`;
-    elements.category.textContent = getQuestion(questionId).category
-      ? data.categories[getQuestion(questionId).category].title
-      : "";
+    elements.category.textContent = isFollowup && isDeepening ? description : category;
   }
 
   function renderMainQuestion(questionId) {
@@ -175,7 +211,7 @@
     const answer = answers[questionId];
     elements.questionContent.innerHTML = `
       <fieldset class="question-group" data-question-id="${questionId}">
-        <legend id="question-title">${escapeHtml(question.title)}</legend>
+        <legend id="question-title" tabindex="-1">${escapeHtml(question.title)}</legend>
         <details class="question-guide">
           <summary>So prüfst du es</summary>
           <p>${escapeHtml(question.help)}</p>
@@ -204,6 +240,7 @@
           followupIds: changed ? undefined : previous?.followupIds
         };
         elements.next.disabled = false;
+        elements.next.textContent = nextButtonLabel();
         elements.error.hidden = true;
       });
     });
@@ -234,8 +271,9 @@
     const isMultiple = followup.type === "multiple";
     elements.questionContent.innerHTML = `
       <p class="followup-context"><strong>${escapeHtml(question.title)}</strong><br>Deine Antwort: ${escapeHtml(getAnswerOption(question, answer.answerId).label)}</p>
+      ${isDeepening ? `<p class="followup-category">Zusatzfrage · ${escapeHtml(data.categories[question.category].title)}</p>` : ""}
       <fieldset class="followup-group" data-question-id="${questionId}">
-        <legend id="question-title">${escapeHtml(followup.prompt)}</legend>
+        <legend id="question-title" tabindex="-1">${escapeHtml(followup.prompt)}</legend>
         ${isMultiple ? '<p class="followup-hint">Du kannst mehrere Gründe auswählen. „Ursache unklar“ lässt sich nicht mit anderen Gründen kombinieren.</p>' : ""}
         <div class="followup-options">
           ${issueControlMarkup(questionId, followup, savedIds)}
@@ -257,6 +295,20 @@
     });
   }
 
+  function nextButtonLabel() {
+    if (!currentTask) return "Weiter zur nächsten Frage";
+    if (currentTask.type === "question") {
+      const answer = answers[currentTask.questionId];
+      if (answer && getRelevantFollowup(getQuestion(currentTask.questionId), answer.answerId) &&
+        !answer.followupIds?.length && !skippedFollowups.has(currentTask.questionId)) {
+        return "Weiter zur Zusatzfrage";
+      }
+    }
+    return makeTaskList().some((task) => task.key !== currentTask.key)
+      ? "Weiter zur nächsten Frage"
+      : "Weiter zur Auswertung";
+  }
+
   function renderTask() {
     if (!currentTask) return;
     elements.error.hidden = true;
@@ -267,14 +319,12 @@
       renderFollowup(currentTask.questionId);
       const hasSaved = Boolean(answers[currentTask.questionId]?.followupIds?.length);
       elements.next.disabled = !hasSaved;
-      elements.next.textContent = "Weiter zur nächsten Frage";
+      elements.next.textContent = nextButtonLabel();
       document.getElementById("skip-followup").hidden = false;
     } else {
       renderMainQuestion(currentTask.questionId);
       elements.next.disabled = !answers[currentTask.questionId];
-      elements.next.textContent = currentQuestionNumber(currentTask.questionId) === activeQuestionIds().length
-        ? (activeMode === "kurz" ? "Weiter zur Auswertung" : "Weiter zur Auswertung")
-        : "Weiter zur nächsten Frage";
+      elements.next.textContent = nextButtonLabel();
       document.getElementById("skip-followup").hidden = true;
     }
     elements.previous.disabled = navigationHistory.length === 0;
@@ -299,7 +349,6 @@
         return;
       }
       answers[currentTask.questionId].followupIds = [...pendingIssueIds];
-      skippedFollowups.add(currentTask.questionId);
     }
     navigationHistory.push(currentTask.key);
     const nextTask = nextPendingTask();
@@ -360,19 +409,20 @@
     const answer = answers[question.id];
     if (!answer) return [];
     const option = getAnswerOption(question, answer.answerId);
-    if (option.rating === "unknown") return [`${question.title} – deine Einschätzung steht noch aus.`];
+    if (option.rating === "unknown") return [`${question.shortLabel || question.title}: Deine Einschätzung steht noch aus.`];
     if (option.rating === "na") return [];
     const followup = question.followUpId ? data.followUps[question.followUpId] : null;
     if (!followup || !followup.showFor.includes(answer.answerId)) return [];
-    if (activeMode === "kurz") return [`Im Schnellcheck nicht vertieft: ${followup.prompt}`];
+    if (activeMode === "kurz") return [];
     if (answer.followupIds?.length) {
-      if (answer.followupIds.includes("unknown")) return [`${followup.prompt} – Ursache noch unklar.`];
+      if (answer.followupIds.includes("unknown")) return [`${question.shortLabel || question.title}: Ursache noch unklar.`];
       if (question.id === "f1" && answer.followupIds.includes("not_adjusted")) {
         return ["Sitz- und Arbeitshöhe passend einstellen und den Fußkontakt erneut prüfen."];
       }
       return [];
     }
-    return [`${followup.prompt} – noch zu prüfen.`];
+    if (skippedFollowups.has(question.id)) return [];
+    return [`${question.shortLabel || question.title}: Ursache noch nicht geprüft.`];
   }
 
   function getCategoryResults() {
@@ -384,64 +434,100 @@
       if (!relevant.length) return null;
       const notRelevant = relevant.filter((entry) => entry.option.rating === "na");
       const good = relevant.filter((entry) => entry.option.rating === "good");
-      const concerns = relevant.filter((entry) => ["improve", "change"].includes(entry.option.rating));
-      const open = relevant.filter((entry) => entry.option.rating === "unknown")
-        .flatMap((entry) => getOpenPoints(entry.question));
-      relevant.filter((entry) => ["improve", "change"].includes(entry.option.rating))
-        .forEach((entry) => open.push(...getOpenPoints(entry.question)));
-      const status = concerns.length && open.length
-        ? { label: "Verbesserung & Prüfung", css: "status-review" }
-        : concerns.some((entry) => entry.option.rating === "change")
-          ? { label: "Veränderung empfohlen", css: "status-change" }
-          : concerns.length
-            ? { label: "Verbesserung möglich", css: "status-change" }
-            : open.length
-              ? { label: "Noch zu prüfen", css: "status-review" }
-              : good.length
-                ? { label: "Passt bereits gut", css: "status-good" }
-                : { label: "Nicht relevant", css: "status-na" };
-      return { category, status, good, concerns, open: [...new Set(open)], notRelevant };
+      const partial = relevant.filter((entry) => entry.option.rating === "improve");
+      const negative = relevant.filter((entry) => entry.option.rating === "change");
+      const unknown = relevant.filter((entry) => entry.option.rating === "unknown");
+      const concerns = [...negative, ...partial];
+      const open = [...unknown, ...concerns].flatMap((entry) => getOpenPoints(entry.question));
+      const skipped = concerns.filter(({ question }) => skippedFollowups.has(question.id))
+        .map(({ question }) => question.shortLabel || question.title);
+      const status = concerns.length
+        ? negative.length
+          ? { label: "Verbesserung nötig", css: "status-change", icon: "!" }
+          : { label: "Teilweise erfüllt", css: "status-review", icon: "!" }
+        : unknown.length || open.length
+          ? { label: "Noch zu prüfen", css: "status-review", icon: "?" }
+          : good.length
+            ? { label: "Funktioniert gut", css: "status-good", icon: "✓" }
+            : { label: "Nicht zutreffend", css: "status-na", icon: "–" };
+      return { category, status, good, partial, negative, unknown, open: [...new Set(open)], skipped, notRelevant };
     }).filter(Boolean);
   }
 
-  function contextHint(question) {
-    if (context === "none") return "";
-    if (context === "home") return "Beziehe den nächsten Schritt auf deinen Arbeitsplatz zu Hause; falls dir Ausstattung fehlt, sprich eine passende Lösung mit deinem Betrieb ab.";
-    if (context === "changing") return "Prüfe, welche Anpassung sich an deinen wechselnden Arbeitsplätzen mitnehmen oder wiederholen lässt.";
-    if (context === "mobile") return "Achte bei mobilen Arbeitsplätzen besonders darauf, welche Anpassung an deinem jeweiligen Einsatzort realistisch möglich ist.";
-    if (context === "office" && question.category === "work") return "Stimme mögliche Änderungen an Arbeitsabläufen oder Ruhezeiten mit deinem Team ab.";
-    return "";
+  function getContextNote() {
+    if (context === "home") {
+      return {
+        title: "Dein Arbeitsplatz im Homeoffice",
+        text: "Prüfe zuerst, welche Einstellungen du selbst verändern kannst. Wenn dir geeignete Arbeitsmittel fehlen, besprich mögliche Lösungen mit deinem Betrieb."
+      };
+    }
+    if (context === "changing") {
+      return {
+        title: "Deine wechselnden Arbeitsplätze",
+        text: "Nimm dir beim Wechsel kurz Zeit, um Sitzhöhe, Bildschirm und Arbeitsmittel neu einzustellen."
+      };
+    }
+    if (context === "mobile") {
+      return {
+        title: "Dein mobiler Arbeitsplatz",
+        text: "Prüfe, welche Anpassungen an deinem jeweiligen Einsatzort möglich sind und welche Arbeitsmittel du dafür brauchst."
+      };
+    }
+    return null;
   }
 
   function buildActions(concerns) {
-    return concerns.map(({ question, answer, option }) => {
-      const followup = getRelevantFollowup(question, answer.answerId);
+    const actions = concerns.flatMap(({ question, answer, option }) => {
       const issues = answer.followupIds || [];
-      const detectedReasons = followup
-        ? issues.map((id) => followup.options.find((item) => item.id === id)?.label).filter(Boolean)
-        : [];
-      const why = question.recommendation.why + (detectedReasons.length
-        ? ` Als Grund hast du ausgewählt: ${detectedReasons.join("; ")}`
-        : "");
-      const hint = contextHint(question);
-      return {
+      const mapped = (data.causeRecommendations[question.id] || {});
+      const specific = issues
+        .map((issueId) => mapped[issueId] ? { ...mapped[issueId], id: `${question.id}-${issueId}`, issueIds: [issueId] } : null)
+        .filter(Boolean);
+      if (question.id === "f1" && issues.includes("not_adjusted")) {
+        specific.push({
+          id: "f1-not-adjusted",
+          title: "Sitz- und Arbeitshöhe einstellen",
+          why: "Du hast noch nicht geprüft, ob eine passende Einstellung den Fußkontakt verbessert.",
+          self: "Stelle Sitz- und Arbeitshöhe so ein, dass deine Füße bequem aufliegen, und prüfe den Kontakt erneut.",
+          team: "Bitte um Unterstützung beim Einstellen von Stuhl und Tisch, wenn du Hilfe brauchst.",
+          success: "Beide Füße stehen bequem auf oder du weißt, welche Anpassung noch fehlt.",
+          productIds: [],
+          issueIds: ["not_adjusted"]
+        });
+      }
+      if (specific.length) return specific.map((action) => ({
+        ...action,
         questionId: question.id,
-        questionTitle: question.title,
-        priority: option.rating === "change" ? 2 : 1,
-        why,
-        self: `${question.recommendation.self}${hint ? ` ${hint}` : ""}`,
-        success: question.recommendation.success,
+        shortLabel: question.shortLabel || question.title,
+        priority: option.rating === "change" ? 2 : 1
+      }));
+      return [{
+        id: question.id,
+        questionId: question.id,
+        shortLabel: question.shortLabel || question.title,
+        title: question.recommendation.title,
+        why: question.recommendation.why,
+        self: question.recommendation.self,
         team: question.recommendation.team,
-        issueIds: issues
-      };
-    }).sort((a, b) => b.priority - a.priority || activeQuestionIds().indexOf(a.questionId) - activeQuestionIds().indexOf(b.questionId));
+        success: question.recommendation.success,
+        productIds: [],
+        issueIds: [],
+        priority: option.rating === "change" ? 2 : 1
+      }];
+    });
+    return actions.sort((left, right) =>
+      right.priority - left.priority ||
+      Number(Boolean(right.issueIds.length)) - Number(Boolean(left.issueIds.length)) ||
+      activeQuestionIds().indexOf(left.questionId) - activeQuestionIds().indexOf(right.questionId)
+    );
   }
 
-  function getProductIds() {
+  function getProductIds(actions) {
     const productIds = [];
     const add = (id) => {
       if (data.products[id] && !productIds.includes(id)) productIds.push(id);
     };
+    actions.forEach((action) => (action.productIds || []).forEach(add));
     activeQuestionIds().forEach((questionId) => {
       const question = getQuestion(questionId);
       const answer = answers[questionId];
@@ -451,50 +537,59 @@
       const issues = answer.followupIds || [];
       if (questionId === "f1" && issues.includes("still_missing")) add("footrest");
       if (questionId === "f2" && issues.includes("yes")) add("activeSeat");
-      if (questionId === "f3") add("armSupport");
-      if (questionId === "f7") {
-        if (issues.some((id) => ["shape", "grip", "hand"].includes(id))) add("mouseShape");
-        if (issues.some((id) => ["hand", "shape"].includes(id))) add("trackball");
-      }
-      if (questionId === "f8") add("splitKeyboard");
       if (questionId === "f9") {
         add("laptopStand");
         add("desktopSet");
       }
-      if (questionId === "f10") add("seatCushion");
-      if (questionId === "f11" && !issues.includes("physical") &&
-        issues.some((id) => ["forget", "tasks", "meetings"].includes(id))) add("deskBike");
-      if (questionId === "f13" && issues.includes("people")) {
-        add("noiseHeadset");
-        add("noiseHeadsetAlt");
-      }
     });
-    return productIds;
+    return productIds.slice(0, 3);
   }
 
-  function renderActionCard(action, kind) {
-    const content = kind === "self"
-      ? `<p><strong>Warum:</strong> ${escapeHtml(action.why)}</p><p><strong>Das probierst du:</strong> ${escapeHtml(action.self)}</p><p><strong>Woran du es erkennst:</strong> ${escapeHtml(action.success)}</p>`
-      : `<p><strong>Warum:</strong> ${escapeHtml(action.why)}</p><p><strong>Das kannst du ansprechen:</strong> ${escapeHtml(action.team)}</p><p><strong>Woran du es erkennst:</strong> ${escapeHtml(action.success)}</p>`;
-    return `<article class="action-card"><h4>${escapeHtml(action.questionTitle)}</h4>${content}</article>`;
+  function renderActionCard(action) {
+    const planItem = planItems[action.id];
+    return `<article class="action-card" data-action-id="${escapeHtml(action.id)}">
+      <h4>${escapeHtml(action.title || action.shortLabel)}</h4>
+      <p class="action-lead">${escapeHtml(action.self)}</p>
+      <details>
+        <summary>Warum wird mir das empfohlen?</summary>
+        <p>${escapeHtml(action.why)}</p>
+      </details>
+      <details>
+        <summary>Wie kann ich das konkret umsetzen?</summary>
+        <p>${escapeHtml(action.self)}</p>
+        ${action.team ? `<p><strong>Im Team oder Betrieb:</strong> ${escapeHtml(action.team)}</p>` : ""}
+      </details>
+      <details>
+        <summary>Woran erkenne ich eine Verbesserung?</summary>
+        <p>${escapeHtml(action.success)}</p>
+      </details>
+      ${activeMode === "voll" ? `<label class="plan-toggle"><input type="checkbox" data-plan-toggle="${escapeHtml(action.id)}" ${planItem?.included ? "checked" : ""}> In den Maßnahmenplan übernehmen</label>` : ""}
+    </article>`;
   }
 
   function renderArea(entry) {
-    const statusText = entry.status.css === "status-good" ? "✓ " + entry.status.label
-      : entry.status.css === "status-change" ? "! " + entry.status.label
-        : entry.status.css === "status-review" ? "? " + entry.status.label
-          : "– " + entry.status.label;
-    const goodItems = entry.good.map(({ question }) => `<li>${escapeHtml(question.title)}</li>`).join("");
-    const concernItems = entry.concerns.map(({ question, option }) => `<li><strong>${option.rating === "change" ? "Veränderung empfohlen" : "Verbesserung möglich"}:</strong> ${escapeHtml(question.title)}</li>`).join("");
+    const labels = (entries) => entries.map(({ question }) => `<li>${escapeHtml(question.shortLabel || question.title)}</li>`).join("");
+    const concernLabels = (entries, label) => entries.length
+      ? `<h5>${label}</h5><ul>${labels(entries)}</ul>`
+      : "";
     const openItems = entry.open.map((point) => `<li>${escapeHtml(point)}</li>`).join("");
-    const naItems = entry.notRelevant.map(({ question }) => `<li>${escapeHtml(question.title)}</li>`).join("");
-    return `<article class="area-card ${entry.status.css}">
-      <div class="area-card-header"><h4>${escapeHtml(entry.category.title)}</h4><span class="status-label">${escapeHtml(statusText)}</span></div>
-      ${goodItems ? `<p><strong>Passt bereits gut:</strong></p><ul>${goodItems}</ul>` : ""}
-      ${concernItems ? `<p><strong>Das kannst du verbessern:</strong></p><ul>${concernItems}</ul>` : ""}
-      ${openItems ? `<p><strong>Das kannst du noch prüfen:</strong></p><ul>${openItems}</ul>` : ""}
-      ${naItems ? `<p><strong>Nicht relevant:</strong></p><ul>${naItems}</ul>` : ""}
-    </article>`;
+    const skippedItems = entry.skipped.map((label) => `<li>${escapeHtml(label)}</li>`).join("");
+    return `<details class="area-card ${entry.status.css}">
+      <summary>
+        <span class="area-status-icon" aria-hidden="true">${entry.status.icon}</span>
+        <span class="area-title">${escapeHtml(entry.category.title)}</span>
+        <span class="status-label">${escapeHtml(entry.status.label)}</span>
+      </summary>
+      <div class="area-card-content">
+        ${entry.good.length ? `<h5>Was bereits gut funktioniert</h5><ul>${labels(entry.good)}</ul>` : ""}
+        ${concernLabels(entry.negative, "Was du verbessern kannst")}
+        ${concernLabels(entry.partial, "Was teilweise gut funktioniert")}
+        ${openItems ? `<h5>Was noch geprüft werden sollte</h5><ul>${openItems}</ul>` : ""}
+        ${skippedItems ? `<h5>Zusatzfragen übersprungen</h5><ul>${skippedItems}</ul>` : ""}
+        ${entry.unknown.length && !openItems ? `<h5>Was noch geprüft werden sollte</h5><ul>${labels(entry.unknown)}</ul>` : ""}
+        ${entry.notRelevant.length ? `<h5>Nicht zutreffend</h5><ul>${labels(entry.notRelevant)}</ul>` : ""}
+      </div>
+    </details>`;
   }
 
   function renderProducts(productIds) {
@@ -505,7 +600,7 @@
         <p><strong>Warum vorgeschlagen?</strong> ${escapeHtml(product.why)}</p>
         <p><strong>Vorher prüfen:</strong> ${escapeHtml(product.before)}</p>
         <p><strong>So probierst du es aus:</strong> ${escapeHtml(product.trial)}</p>
-        <p><strong>Woran du die Passung erkennst:</strong> ${escapeHtml(product.fit)}</p>
+        <p><strong>So merkst du, ob es dir hilft:</strong> ${escapeHtml(product.fit)}</p>
         <a href="${escapeHtml(product.href)}" target="_blank" rel="noopener noreferrer">In der ERGOthek ansehen</a>
       </article>`;
     }).join("");
@@ -521,15 +616,29 @@
     `).join("");
   }
 
-  function renderPlan(actions) {
-    elements.planRows.innerHTML = actions.map((action) => `
-      <tr>
-        <td contenteditable="true" role="textbox" aria-label="Was möchte ich verändern?">${escapeHtml(action.self)}</td>
-        <td contenteditable="true" role="textbox" aria-label="Wer kann mich unterstützen?">${escapeHtml(action.team)}</td>
-        <td contenteditable="true" role="textbox" aria-label="Bis wann möchte ich es ausprobieren?"></td>
-        <td contenteditable="true" role="textbox" aria-label="Wann prüfe ich die Veränderung erneut?">${escapeHtml(action.success)}</td>
-      </tr>
-    `).join("");
+  function renderPlan() {
+    const items = Object.values(planItems).filter((item) => item.included);
+    elements.planRows.innerHTML = items.length ? items.map((item) => `
+      <article class="plan-item">
+        <h4>${escapeHtml(item.title)}</h4>
+        <label>Was möchte ich verändern?
+          <textarea data-plan-id="${escapeHtml(item.id)}" data-plan-field="action" rows="2">${escapeHtml(item.action)}</textarea>
+        </label>
+        <label>Wer kann mich unterstützen?
+          <textarea data-plan-id="${escapeHtml(item.id)}" data-plan-field="support" rows="2">${escapeHtml(item.support)}</textarea>
+        </label>
+        <label>Bis wann möchte ich es ausprobieren?
+          <input type="date" data-plan-id="${escapeHtml(item.id)}" data-plan-field="dueDate" value="${escapeHtml(item.dueDate)}">
+        </label>
+        <label>Woran erkenne ich eine Verbesserung?
+          <textarea data-plan-id="${escapeHtml(item.id)}" data-plan-field="successCriterion" rows="2">${escapeHtml(item.successCriterion)}</textarea>
+        </label>
+        <label>Wann überprüfe ich die Veränderung erneut?
+          <input type="date" data-plan-id="${escapeHtml(item.id)}" data-plan-field="reviewDate" value="${escapeHtml(item.reviewDate)}">
+        </label>
+        ${item.isCustom ? `<button class="text-button remove-plan-item" type="button" data-remove-plan-item="${escapeHtml(item.id)}">Eigene Maßnahme entfernen</button>` : ""}
+      </article>
+    `).join("") : `<p class="empty-plan-note">Noch keine Maßnahmen ausgewählt. Du kannst Empfehlungen oben übernehmen oder eine eigene Maßnahme ergänzen.</p>`;
     elements.planSection.hidden = activeMode !== "voll";
   }
 
@@ -539,12 +648,23 @@
       const answer = answers[id];
       const option = answer ? getAnswerOption(question, answer.answerId) : null;
       const followup = answer?.followupIds?.length
-        ? ` · Zusatzfrage: ${answer.followupIds.map((issueId) => {
+        ? `Zusatzfrage: ${answer.followupIds.map((issueId) => {
           const item = data.followUps[question.followUpId]?.options.find((candidate) => candidate.id === issueId);
           return item?.label || issueId;
         }).join("; ")}`
-        : "";
-      return `<li><button type="button" data-edit-question="${id}"><strong>${escapeHtml(question.title)}</strong><br>${escapeHtml(option?.label || "Noch keine Antwort")}${escapeHtml(followup)}</button></li>`;
+        : question.followUpId && answer && data.followUps[question.followUpId].showFor.includes(answer.answerId)
+          ? activeMode === "kurz"
+            ? "Zusatzfrage im Schnellcheck nicht gestellt"
+            : skippedFollowups.has(id)
+              ? "Zusatzfrage übersprungen"
+              : "Zusatzfrage noch nicht beantwortet"
+          : "";
+      return `<li><button type="button" data-edit-question="${id}">
+        <strong>${escapeHtml(question.shortLabel || question.title)}</strong>
+        <span>${escapeHtml(question.title)}</span>
+        <span>Antwort: ${escapeHtml(option?.label || "Noch keine Antwort")}</span>
+        ${followup ? `<span class="answer-followup-state">${escapeHtml(followup)}</span>` : ""}
+      </button></li>`;
     }).join("");
     elements.answers.querySelectorAll("[data-edit-question]").forEach((button) => {
       button.addEventListener("click", () => editQuestion(button.dataset.editQuestion));
@@ -555,43 +675,101 @@
     const concerns = getCurrentConcerns();
     const actions = buildActions(concerns);
     const areas = getCategoryResults();
-    const productIds = getProductIds();
-    const openCount = areas.reduce((total, area) => total + area.open.length, 0);
-    const goodCount = areas.reduce((total, area) => total + area.good.length, 0);
+    const productIds = getProductIds(actions);
+    const answersForMode = activeQuestionIds().map((id) => {
+      const question = getQuestion(id);
+      const answer = answers[id];
+      return answer ? getAnswerOption(question, answer.answerId) : null;
+    }).filter(Boolean);
+    const counts = {
+      good: answersForMode.filter((option) => option.rating === "good").length,
+      partial: answersForMode.filter((option) => option.rating === "improve").length,
+      negative: answersForMode.filter((option) => option.rating === "change").length,
+      unknown: answersForMode.filter((option) => option.rating === "unknown").length,
+      notRelevant: answersForMode.filter((option) => option.rating === "na").length
+    };
+    const evaluated = counts.good + counts.partial + counts.negative;
+    const concernCount = counts.partial + counts.negative;
     const variant = config.variants[activeMode];
 
     elements.quiz.hidden = true;
     elements.setup.hidden = true;
     elements.result.hidden = false;
+    isDeepening = false;
     elements.resultVariant = document.getElementById("result-variant");
     elements.resultVariant.textContent = variant.title;
     elements.printVariant.textContent = variant.title;
     elements.printDate.textContent = new Date().toLocaleDateString("de-DE");
-    elements.resultTitle.textContent = concerns.length
-      ? (activeMode === "voll" ? "Dein persönlicher Maßnahmenplan" : "Deine wichtigsten nächsten Schritte")
-      : openCount
-        ? "Deine Auswertung – einige Punkte sind noch offen"
-        : "Deine geprüften Punkte passen bereits gut";
-    elements.resultSummary.textContent = concerns.length
-      ? `${concerns.length} ${concerns.length === 1 ? "Antwort" : "Antworten"} zeigen konkrete Ansatzpunkte. Beginne mit einer Veränderung, die zu deinem Arbeitsalltag passt.${openCount ? ` ${openCount} Punkt${openCount === 1 ? " ist" : "e sind"} noch zu prüfen.` : ""}`
-      : openCount
-        ? `Bei ${goodCount} geprüften ${goodCount === 1 ? "Punkt" : "Punkten"} passt es bereits gut. ${openCount} ${openCount === 1 ? "Punkt ist" : "Punkte sind"} noch zu prüfen; unklare Antworten zählen nicht als positive oder negative Bewertung.`
-        : `Bei den ${goodCount} beurteilten Punkten sind derzeit keine Verbesserungen markiert. Nicht zutreffende Fragen zählen nicht als positive Bewertung.`;
+    if (evaluated === 0 && counts.unknown > 0) {
+      elements.resultTitle.textContent = "Für eine Einschätzung fehlen noch Informationen";
+      elements.resultSummary.textContent = "Du konntest die Fragen bisher nicht sicher beantworten. Probiere die beschriebenen Situationen direkt an deinem Arbeitsplatz aus und wiederhole anschließend den Check.";
+      elements.reviewGuidance.innerHTML = `<h3>So kannst du die Fragen prüfen</h3><ul>
+        <li>Stelle Stuhl und Arbeitsfläche so ein, wie du sie gewöhnlich nutzt.</li>
+        <li>Beobachte eine typische Aufgabe und achte darauf, was bequem gelingt.</li>
+        <li>Wenn du eine Situation nicht selbst beurteilen kannst, bitte eine passende Ansprechperson um Unterstützung.</li>
+      </ul>`;
+      elements.reviewGuidance.hidden = false;
+    } else if (concernCount > 0) {
+      const needsDeepening = activeMode === "kurz" && concerns.some(({ question, answer }) =>
+        question.followUpId && data.followUps[question.followUpId].showFor.includes(answer.answerId));
+      elements.resultTitle.textContent = "Deine wichtigsten nächsten Schritte";
+      elements.resultSummary.textContent = `${counts.good ? `Bei ${counts.good} ${counts.good === 1 ? "Punkt" : "Punkten"} passt dein Arbeitsplatz bereits gut zu deinen Bedürfnissen. ` : ""}Bei ${concernCount} ${concernCount === 1 ? "Punkt" : "Punkten"} kannst du etwas verbessern.${needsDeepening ? " Im ausführlichen Check kannst du die Ursachen genauer prüfen." : ""}${counts.unknown ? ` ${counts.unknown} ${counts.unknown === 1 ? "Punkt ist" : "Punkte sind"} noch offen.` : ""}${counts.notRelevant ? ` ${counts.notRelevant} ${counts.notRelevant === 1 ? "Frage trifft" : "Fragen treffen"} nicht zu und ${counts.notRelevant === 1 ? "wird" : "werden"} nicht bewertet.` : ""}`;
+      elements.reviewGuidance.hidden = true;
+      elements.reviewGuidance.innerHTML = "";
+    } else if (counts.unknown > 0) {
+      elements.resultTitle.textContent = "Einige Punkte sind noch offen";
+      elements.resultSummary.textContent = `${counts.good ? `Bei ${counts.good} ${counts.good === 1 ? "Punkt" : "Punkten"} passt dein Arbeitsplatz bereits gut. ` : ""}${counts.unknown} ${counts.unknown === 1 ? "Punkt lässt" : "Punkte lassen"} sich noch nicht sicher einschätzen. Nicht beurteilbare Antworten zählen weder als positiv noch als negativ.`;
+      elements.reviewGuidance.innerHTML = `<h3>Das kannst du noch prüfen</h3><ul>${activeQuestionIds()
+        .filter((id) => answers[id] && getAnswerOption(getQuestion(id), answers[id].answerId).rating === "unknown")
+        .slice(0, 3)
+        .map((id) => `<li>${escapeHtml(getQuestion(id).shortLabel || getQuestion(id).title)}: Prüfe die Situation bei einer typischen Aufgabe direkt an deinem Arbeitsplatz.</li>`)
+        .join("")}</ul>`;
+      elements.reviewGuidance.hidden = false;
+    } else if (counts.good > 0) {
+      elements.resultTitle.textContent = "Deine geprüften Punkte passen bereits gut";
+      elements.resultSummary.textContent = `Bei allen ${evaluated} beurteilten ${evaluated === 1 ? "Punkt" : "Punkten"} sind derzeit keine Verbesserungen markiert. Nicht zutreffende Fragen zählen nicht als positiv oder negativ.`;
+      elements.reviewGuidance.hidden = true;
+      elements.reviewGuidance.innerHTML = "";
+    } else {
+      elements.resultTitle.textContent = "Diese Fragen treffen auf deinen Arbeitsplatz nicht zu";
+      elements.resultSummary.textContent = "Die als nicht zutreffend markierten Fragen werden nicht positiv oder negativ gewertet. Für eine allgemeine Einschätzung fehlen passende Angaben.";
+      elements.reviewGuidance.hidden = true;
+      elements.reviewGuidance.innerHTML = "";
+    }
     elements.areas.innerHTML = areas.map(renderArea).join("");
 
-    const visibleActions = activeMode === "kurz" ? actions.slice(0, 3) : actions;
-    const additionalActions = activeMode === "kurz" ? actions.slice(3) : [];
-    elements.selfActions.innerHTML = visibleActions.map((action) => renderActionCard(action, "self")).join("");
-    elements.teamActions.innerHTML = visibleActions
-      .filter((action) => action.team)
-      .map((action) => renderActionCard(action, "team"))
-      .join("");
-    elements.selfSection.hidden = actions.length === 0;
-    elements.teamSection.hidden = !visibleActions.some((action) => action.team);
+    const knownActionIds = new Set(actions.map((action) => action.id));
+    Object.keys(planItems).forEach((id) => {
+      if (!planItems[id].isCustom && !knownActionIds.has(id)) delete planItems[id];
+    });
+    actions.forEach((action, index) => {
+      if (!planItems[action.id]) {
+        planItems[action.id] = {
+          id: action.id,
+          title: action.title || action.shortLabel,
+          action: action.self,
+          support: action.team || "",
+          dueDate: "",
+          successCriterion: action.success || "",
+          reviewDate: "",
+          included: index < 3,
+          isCustom: false
+        };
+      }
+    });
+    const contextNote = getContextNote();
+    elements.contextNote.hidden = !contextNote;
+    elements.contextNote.innerHTML = contextNote
+      ? `<h3>${escapeHtml(contextNote.title)}</h3><p>${escapeHtml(contextNote.text)}</p>`
+      : "";
+    const priorityActions = actions.slice(0, 3);
+    const additionalActions = actions.slice(3);
+    elements.prioritySection.hidden = priorityActions.length === 0;
+    elements.priorityActions.innerHTML = priorityActions.map(renderActionCard).join("");
     elements.additional.hidden = additionalActions.length === 0;
-    elements.additionalActions.innerHTML = additionalActions.map((action) => renderActionCard(action, "self")).join("");
+    elements.additionalActions.innerHTML = additionalActions.map(renderActionCard).join("");
     renderProducts(productIds);
-    renderPlan(actions);
+    renderPlan();
     renderAnswerReview();
     renderSourceList(elements.sources);
     if (config.brochure.enabled && config.brochure.onlineUrl) {
@@ -606,13 +784,28 @@
   }
 
   let collapsedResultDetails = [];
+  let textareaPrintHeights = [];
   window.addEventListener("beforeprint", () => {
-    collapsedResultDetails = [...document.querySelectorAll("#result-view details:not([open])")];
+    collapsedResultDetails = [...document.querySelectorAll("#result-view:not([hidden]) details:not([open])")];
     collapsedResultDetails.forEach((detail) => { detail.open = true; });
+    textareaPrintHeights = [...document.querySelectorAll("#result-view:not([hidden]) textarea")].map((textarea) => ({
+      textarea,
+      height: textarea.style.height,
+      overflow: textarea.style.overflow
+    }));
+    textareaPrintHeights.forEach(({ textarea }) => {
+      textarea.style.height = `${Math.max(textarea.scrollHeight, 48)}px`;
+      textarea.style.overflow = "visible";
+    });
   });
   window.addEventListener("afterprint", () => {
     collapsedResultDetails.forEach((detail) => { detail.open = false; });
     collapsedResultDetails = [];
+    textareaPrintHeights.forEach(({ textarea, height, overflow }) => {
+      textarea.style.height = height;
+      textarea.style.overflow = overflow;
+    });
+    textareaPrintHeights = [];
   });
 
   function editQuestion(questionId) {
@@ -629,6 +822,8 @@
   function deepenCheck() {
     activeMode = "voll";
     selectedMode = "voll";
+    isDeepening = true;
+    deepeningQuestionIds = activeQuestionIds("voll").filter((id) => !answers[id]?.answerId);
     skippedFollowups = new Set();
     navigationHistory = [];
     editingFromResult = false;
@@ -656,6 +851,12 @@
     activeMode = "";
     selectedMode = "";
     context = "none";
+    showVariantPicker = false;
+    isDeepening = false;
+    deepeningQuestionIds = [];
+    planItems = Object.create(null);
+    customActionNumber = 0;
+    document.getElementById("personal-notes").value = "";
     const query = new URLSearchParams(window.location.search);
     query.delete("modus");
     const suffix = query.toString();
@@ -667,27 +868,91 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function changeMode() {
+    if (Object.keys(answers).length && !window.confirm("Beim Wechsel der Checkvariante werden deine bisherigen Antworten und Notizen gelöscht. Möchtest du fortfahren?")) return;
+    answers = Object.create(null);
+    skippedFollowups = new Set();
+    navigationHistory = [];
+    currentTask = null;
+    activeMode = "";
+    selectedMode = "";
+    context = "none";
+    isDeepening = false;
+    deepeningQuestionIds = [];
+    planItems = Object.create(null);
+    customActionNumber = 0;
+    document.getElementById("personal-notes").value = "";
+    showVariantPicker = true;
+    elements.result.hidden = true;
+    elements.quiz.hidden = true;
+    elements.setup.hidden = false;
+    renderSetup();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   elements.setupVariants.addEventListener("change", (event) => {
     if (event.target.name === "check-mode") selectedMode = event.target.value;
     elements.begin.disabled = !selectedMode;
-    elements.begin.textContent = selectedMode
-      ? `${selectedMode === "kurz" ? "Schnellcheck" : "Ausführlichen Check"} starten`
-      : "Check auswählen";
+    elements.begin.textContent = selectedMode ? "Los geht's" : "Check auswählen";
+  });
+  elements.chooseOtherMode.addEventListener("click", () => {
+    showVariantPicker = true;
+    renderSetup();
+    const selected = elements.setupVariants.querySelector('input[name="check-mode"]:checked');
+    selected?.focus();
   });
   elements.begin.addEventListener("click", () => startCheck(selectedMode));
   elements.next.addEventListener("click", advanceTask);
   elements.previous.addEventListener("click", goPrevious);
+  elements.result.addEventListener("change", (event) => {
+    const toggle = event.target.closest("[data-plan-toggle]");
+    if (!toggle) return;
+    const item = planItems[toggle.dataset.planToggle];
+    if (!item) return;
+    item.included = toggle.checked;
+    renderPlan();
+  });
+  elements.planRows.addEventListener("input", (event) => {
+    const field = event.target.closest("[data-plan-id][data-plan-field]");
+    if (!field) return;
+    const item = planItems[field.dataset.planId];
+    if (item) item[field.dataset.planField] = field.value;
+  });
+  elements.planRows.addEventListener("click", (event) => {
+    const removeButton = event.target.closest("[data-remove-plan-item]");
+    if (!removeButton) return;
+    delete planItems[removeButton.dataset.removePlanItem];
+    renderPlan();
+  });
+  elements.customActionForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const title = elements.customActionInput.value.trim();
+    if (!title) {
+      elements.customActionInput.focus();
+      return;
+    }
+    const id = `custom-${++customActionNumber}`;
+    planItems[id] = {
+      id,
+      title: "Eigene Maßnahme",
+      action: title,
+      support: "",
+      dueDate: "",
+      successCriterion: "",
+      reviewDate: "",
+      included: true,
+      isCustom: true
+    };
+    elements.customActionInput.value = "";
+    renderPlan();
+    elements.planSection.open = true;
+    elements.planRows.querySelector(`[data-plan-id="${id}"][data-plan-field="action"]`)?.focus();
+  });
   document.getElementById("skip-followup").addEventListener("click", skipCurrentFollowup);
-  document.getElementById("change-mode").addEventListener("click", restart);
+  document.getElementById("change-mode").addEventListener("click", changeMode);
   document.getElementById("deepen-check").addEventListener("click", deepenCheck);
   document.getElementById("restart-check").addEventListener("click", restart);
   document.getElementById("print-results").addEventListener("click", () => window.print());
 
   renderSetup();
-  if (allowedModes.has(initialMode)) {
-    const radio = document.querySelector(`input[name="check-mode"][value="${initialMode}"]`);
-    if (radio) radio.checked = true;
-    elements.begin.disabled = false;
-    elements.begin.textContent = `${initialMode === "kurz" ? "Schnellcheck" : "Ausführlichen Check"} starten`;
-  }
 })();
