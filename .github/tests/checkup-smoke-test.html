@@ -1,311 +1,437 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Check-up regression tests</title>
+  <title>Website- und Check-Regressionstests</title>
+  <style>
+    body { max-width: 70rem; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 Arial, sans-serif; }
+    .pass { color: #17653a; }
+    .fail { color: #a92345; font-weight: 700; }
+    iframe { position: absolute; width: 1px; height: 1px; border: 0; }
+    #home-desktop, #home-mobile { position: fixed; top: 0; left: -2000px; border: 0; }
+    #home-desktop { width: 1280px; height: 800px; }
+    #home-mobile { left: -3400px; width: 320px; height: 812px; }
+  </style>
 </head>
 <body>
-  <h1>Check-up regression tests</h1>
-  <p>Serve the repository root over HTTP and open this file to run the checks.</p>
-  <pre id="test-results">Tests are running…</pre>
-  <iframe
-    id="checkup"
-    title="Check-up under test"
-    src="../../checkup.html"
-    style="width:320px;height:812px;border:0"
-  ></iframe>
-  <iframe
-    id="home-desktop"
-    title="Homepage at desktop dimensions"
-    src="../../index.html"
-    style="width:1280px;height:800px;border:0"
-  ></iframe>
-  <iframe
-    id="home-mobile"
-    title="Homepage at mobile dimensions"
-    src="../../index.html"
-    style="width:320px;height:812px;border:0"
-  ></iframe>
+  <h1>Website- und Check-Regressionstests</h1>
+  <p>Serve the repository root over HTTP and open this page. Automated checks cover both variants, recommendation rules, privacy, responsive layout and accessibility basics.</p>
+  <p id="summary" aria-live="polite">Tests laufen …</p>
+  <ol id="test-results"></ol>
+  <iframe id="checkup" title="Arbeitsplatz-Check under test"></iframe>
+  <iframe id="home-desktop" title="Startseite bei Desktop-Breite" src="../../index.html"></iframe>
+  <iframe id="home-mobile" title="Startseite bei mobiler Breite" src="../../index.html"></iframe>
   <script>
+    "use strict";
+
     const frame = document.getElementById("checkup");
     const homeDesktop = document.getElementById("home-desktop");
     const homeMobile = document.getElementById("home-mobile");
-    const results = [];
+    const output = document.getElementById("test-results");
+    const outcomes = [];
+    let reloadNumber = 0;
     const app = () => frame.contentWindow;
+    const page = () => frame.contentDocument;
 
     function assert(condition, message) {
       if (!condition) throw new Error(message);
     }
 
-    function test(name, run) {
+    function record(name, error) {
+      outcomes.push({ name, error });
+      const item = document.createElement("li");
+      item.className = error ? "fail" : "pass";
+      item.textContent = `${error ? "FAIL" : "PASS"} ${name}${error ? `: ${error.message}` : ""}`;
+      output.appendChild(item);
+      const failures = outcomes.filter((result) => result.error).length;
+      document.getElementById("summary").textContent =
+        `${outcomes.length} Tests abgeschlossen; ${failures} fehlgeschlagen.`;
+    }
+
+    async function test(name, run) {
       try {
-        run();
-        results.push(`PASS ${name}`);
+        await run();
+        record(name);
       } catch (error) {
-        results.push(`FAIL ${name}: ${error.message}`);
+        record(name, error);
       }
     }
 
-    function answerQuestion(questionIndex, answerIndex, followUp) {
-      assert(app().eval("currentQuestion") === questionIndex, `expected question ${questionIndex + 1}`);
-      app().document.querySelector(`[data-answer-index="${answerIndex}"]`).click();
-      if (followUp) app().document.querySelector(`[data-follow-up="${followUp}"]`).click();
-      app().document.getElementById("continueButton").click();
+    async function loadCheckup(mode) {
+      const token = ++reloadNumber;
+      const url = mode
+        ? `../../checkup.html?modus=${mode}&retest=${token}`
+        : `../../checkup.html?retest=${token}`;
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error("Checkseite wurde nicht geladen")), 10000);
+        frame.onload = () => { clearTimeout(timeout); resolve(); };
+        frame.onerror = () => { clearTimeout(timeout); reject(new Error("Checkseite konnte nicht geladen werden")); };
+        frame.src = url;
+      });
+      const cleanUrl = mode ? `${app().location.pathname}?modus=${mode}` : app().location.pathname;
+      app().history.replaceState(null, "", cleanUrl);
+      assert(page().getElementById("begin-check"), "Check-JavaScript ist nicht initialisiert");
     }
 
-    function finish(answerForQuestion) {
-      for (let index = 0; index < 10; index += 1) {
-        const answer = answerForQuestion(index);
-        answerQuestion(index, answer.index, answer.followUp);
+    function choose(selector, value) {
+      const input = page().querySelector(`${selector}[value="${value}"]`);
+      assert(input, `Antwortoption ${value} fehlt`);
+      input.checked = true;
+      input.dispatchEvent(new (app().Event)("change", { bubbles: true }));
+      return input;
+    }
+
+    async function start(mode, context = "none") {
+      await loadCheckup(mode);
+      const contextInput = page().querySelector(`input[name="work-context"][value="${context}"]`);
+      if (contextInput) {
+        contextInput.checked = true;
+        contextInput.dispatchEvent(new (app().Event)("change", { bubbles: true }));
       }
+      page().getElementById("begin-check").click();
+      assert(!page().getElementById("quiz-view").hidden, "Check sollte nach dem Start sichtbar sein");
     }
 
-    function reset() {
-      app().eval("restart()");
+    function answerCurrent(answerId) {
+      const group = page().querySelector(".question-group");
+      assert(group, "Es wird keine Hauptfrage angezeigt");
+      const questionId = group.dataset.questionId;
+      choose('input[name="main-answer"]', answerId);
+      page().getElementById("next-question").click();
+      return questionId;
     }
 
-    function statuses() {
-      return [...app().document.querySelectorAll("#categoryResults .status-pill")].map((node) => node.textContent.replace(/^[✓!?–]\s*/, ""));
-    }
-
-    function hasProduct(fragment) {
-      return [...app().document.querySelectorAll("#productsList a, #moreProducts a")]
-        .some((link) => link.href.includes(fragment));
-    }
-
-    function testHomeLayout(frame, label) {
-      const page = frame.contentWindow;
-      const title = page.document.querySelector(".hero h1");
-      const button = page.document.querySelector(".hero-content a.button");
-      const mascot = page.document.querySelector(".hero-mascot img");
-      const titleBounds = title.getBoundingClientRect();
-      const buttonBounds = button.getBoundingClientRect();
-      const overflowing = [...page.document.querySelectorAll("body *")]
-        .filter((element) => element.getBoundingClientRect().right > page.innerWidth + 1)
-        .slice(0, 5)
-        .map((element) => `${element.tagName}.${element.className}`);
-      assert(
-        page.document.documentElement.scrollWidth <= page.innerWidth,
-        `${label} homepage overflow ${page.document.documentElement.scrollWidth}/${page.innerWidth}: ${overflowing.join(", ")}`
-      );
-      assert(titleBounds.top >= 0 && buttonBounds.bottom <= page.innerHeight, `${label} title and start button should fit without scrolling`);
-      assert(button.innerText.includes("10 Fragen") && button.innerText.includes("Ohne Anmeldung"), `${label} start button should show the quiz format`);
-      assert(mascot.getAttribute("src").includes("maskottchen-titel"), `${label} should retain the mascot`);
-    }
-
-    for (const [homeFrame, label] of [[homeDesktop, "desktop"], [homeMobile, "mobile"]]) {
-      homeFrame.addEventListener("load", () => {
-        test(`${label} homepage keeps the start button visible`, () => testHomeLayout(homeFrame, label));
-        document.getElementById("test-results").textContent = results.join("\n");
-      }, { once: true });
-    }
-
-    frame.addEventListener("load", () => {
-      try {
-        test("answers are required before continuing", () => {
-          assert(app().document.getElementById("continueButton").disabled, "continue must start disabled");
-        });
-
-        test("question guidance is collapsed and text-only", () => {
-          const guide = app().document.querySelector(".question-guide");
-          assert(!guide.open, "guidance should be collapsed by default");
-          assert(guide.querySelector("summary").textContent.includes("So prüfst du es"), "collapsed guidance should have a clear label");
-          assert(guide.querySelector(".question-guide-content p").textContent.length > 0, "guidance should retain its explanatory text");
-          assert(!guide.querySelector("svg, img"), "question guidance should not include graphics");
-        });
-
-        test("all ten questions have text-only guidance", () => {
-          reset();
-          for (let index = 0; index < 10; index += 1) {
-            const guide = app().document.querySelector(".question-guide");
-            assert(guide && guide.querySelector(".question-guide-content p").textContent.length > 0, `question ${index + 1} should have explanatory text`);
-            assert(!guide.querySelector("svg, img"), `question ${index + 1} should not include graphics`);
-            answerQuestion(index, 0);
-          }
-          reset();
-        });
-
-        test("all Yes answers show four passing areas", () => {
-          finish(() => ({ index: 0 }));
-          assert(statuses().length === 4 && statuses().every((status) => status === "Passt bereits"), "all areas should pass");
-          assert([...app().document.querySelectorAll("#categoryResults .area-card")].every((card) => card.classList.contains("area-passt")), "passing areas should have a distinct visual state");
-          assert(app().document.getElementById("resultTitle").textContent.includes("geprüften Punkte"), "result must stay limited to checked points");
-          assert(!app().document.body.innerText.includes("%"), "no percentage score should be shown");
-        });
-
-        test("all No answers prioritize improvement", () => {
-          reset();
-          finish((index) => index === 0
-            ? { index: 2, followUp: "missingFootContact" }
-            : index === 5
-              ? { index: 2, followUp: "both" }
-              : index === 8
-                ? { index: 2, followUp: "yes" }
-                : { index: 2 });
-          assert(statuses().every((status) => status === "Verbesserung möglich"), "all areas should show improvement opportunities");
-          assert([...app().document.querySelectorAll("#categoryResults .area-card")].every((card) => card.classList.contains("area-verbesserung")), "improvement areas should have a distinct visual state");
-          assert(app().document.getElementById("resultTitle").textContent === "Deine nächsten Schritte", "No answers should prioritize actions");
-          assert(app().document.querySelector("#tipsList .tip-badge").textContent.includes("Dein nächster Schritt"), "first priority should be labeled as the next step");
-          assert(app().document.querySelectorAll("#tipsList > .tip-card").length === 3, "show at most three priority actions");
-        });
-
-        test("N/A does not improve scores or become an open point", () => {
-          reset();
-          finish((index) => index === 5
-            ? { index: 1, followUp: "mouse" }
-            : index === 6
-              ? { index: 3 }
-              : { index: 0 });
-          assert(statuses()[2] === "Verbesserung möglich", "Partially must remain a concern");
-          assert(app().eval('getOpenQuestions("mouseKeyboardLaptop").length') === 0, "N/A must not be an open point");
-          assert(!hasProduct("organizer-mit-laptopstander"), "N/A must not trigger laptop products");
-        });
-
-        test("all unclear answers remain unassessable", () => {
-          reset();
-          finish((index) => ({ index: index === 6 ? 4 : 3 }));
-          assert(statuses().every((status) => status === "Noch nicht beurteilbar"), "no rated answer must not be treated as a pass");
-          assert([...app().document.querySelectorAll("#categoryResults .area-card")].every((card) => card.classList.contains("area-nicht-beurteilbar")), "unassessed areas should have a distinct visual state");
-          assert(app().document.getElementById("resultTitle").textContent === "Deine Auswertung", "result must not claim success");
-        });
-
-        test("open items remain visible alongside improvement status", () => {
-          reset();
-          finish((index) => index === 0
-            ? { index: 3 }
-            : index === 5
-              ? { index: 1, followUp: "mouse" }
-              : index === 6
-                ? { index: 3 }
-                : { index: 0 });
-          const cards = app().document.querySelectorAll("#categoryResults .area-card");
-          assert(cards[0].querySelector(".status-pill").textContent.replace(/^[✓!?–]\s*/, "") === "Noch prüfen", "rated Yes plus unclear should require review");
-          assert(cards[0].classList.contains("area-pruefen") && cards[0].querySelector(".area-open strong").textContent === "Das kannst du prüfen:", "open items should be visually called out");
-          assert(cards[0].querySelector(".area-open").innerText.includes("Kannst du mit angelehntem Rücken"), "open question should be listed");
-          assert(cards[2].querySelector(".area-open").innerText === "Offene Punkte: Keine", "N/A should not appear as open");
-        });
-
-        test("unclear answer shows a question-specific check", () => {
-          reset();
-          app().document.querySelector('[data-answer-index="3"]').click();
-          assert(app().document.querySelector(".question-help-check").textContent.includes("Prüfhilfe"), "check help should appear");
-          assert(app().document.querySelector(".question-guide").open, "question guide should open for an unclear answer");
-        });
-
-        test("footrest requires confirmed missing contact after adjustment", () => {
-          reset();
-          finish((index) => index === 0 ? { index: 2, followUp: "footContactOK" } : { index: 0 });
-          assert(!hasProduct("fussstutze"), "generic seating issue must not trigger a footrest");
-          reset();
-          finish((index) => index === 0 ? { index: 2, followUp: "missingFootContact" } : { index: 0 });
-          assert(hasProduct("fussstutze"), "confirmed missing foot contact may trigger a footrest");
-        });
-
-        test("standing aids need confirmed standing capability", () => {
-          reset();
-          finish((index) => index === 8 ? { index: 2, followUp: "no" } : { index: 0 });
-          assert(!hasProduct("balancierbrett") && !hasProduct("stehmatte") && !hasProduct("stehhilfe"), "no standing ability must exclude standing aids");
-          reset();
-          finish((index) => index === 8 ? { index: 2, followUp: "unsure" } : { index: 0 });
-          assert(!hasProduct("balancierbrett") && !hasProduct("stehmatte") && !hasProduct("stehhilfe"), "uncertain standing ability must exclude standing aids");
-          reset();
-          finish((index) => index === 8 ? { index: 2, followUp: "yes" } : { index: 0 });
-          assert(hasProduct("balancierbrett") || hasProduct("stehmatte") || hasProduct("stehhilfe"), "confirmed standing may show standing aids");
-        });
-
-        test("mouse-only difficulty shows only a mouse product", () => {
-          reset();
-          finish((index) => index === 5 ? { index: 1, followUp: "mouse" } : { index: 0 });
-          assert(hasProduct("09-ergo-maus") && !hasProduct("split-break-tastatur"), "products must match the selected device");
-        });
-
-        test("noise answer shows quiet measures and the noise-reduction headset", () => {
-          reset();
-          finish((index) => index === 7 ? { index: 2 } : { index: 0 });
-          assert(app().document.getElementById("tipsList").innerText.includes("Ruhe für konzentriertes Arbeiten"), "quiet measures should be prioritized");
-          assert(hasProduct("headset-adapt-660"), "noise-reduction headset should be considered");
-          assert(hasProduct("headset-quietcomfort-bose"), "the new Bose QuietComfort headset should be available for noise-related answers");
-          assert(!app().document.body.innerText.includes("Freisprechlösung"), "no hands-free solution should be shown");
-        });
-
-        test("new massage device is optional and not presented as an ergonomic fix", () => {
-          reset();
-          finish((index) => index === 2 ? { index: 2 } : { index: 0 });
-          assert(hasProduct("nacken-massagegerat-donnerberg"), "the new massage device should be available for arm and shoulder support concerns");
-          const card = [...app().document.querySelectorAll("#productsList .product-card, #moreProducts .product-card")]
-            .find((item) => item.innerText.includes("Nacken-Massagegerät"));
-          assert(card && card.textContent.includes("Optional zur Entspannung"), "the massage device should be clearly optional");
-          assert(card.textContent.includes("maximal 15 Minuten täglich"), "the listed use limit should be retained");
-          assert(card.textContent.includes("Es ersetzt keine passende Bildschirm-, Tisch- oder Sitzposition."), "the device should not be framed as an ergonomic correction");
-        });
-
-        test("products are unique and initially limited to three", () => {
-          reset();
-          finish((index) => index === 0
-            ? { index: 2, followUp: "missingFootContact" }
-            : index === 5
-              ? { index: 2, followUp: "both" }
-              : index === 8
-                ? { index: 2, followUp: "yes" }
-                : { index: 2 });
-          const links = [...app().document.querySelectorAll("#productsList a, #moreProducts a")].map((link) => link.href);
-          assert(new Set(links).size === links.length, "product links must not be duplicated");
-          assert(app().document.querySelectorAll("#productsList .product-card a").length <= 3, "show no more than three products initially");
-        });
-
-        test("changing an earlier answer clears stale follow-ups and later answers", () => {
-          reset();
-          answerQuestion(0, 1, "missingFootContact");
-          answerQuestion(1, 0);
-          answerQuestion(2, 0);
-          app().document.getElementById("backButton").click();
-          app().document.getElementById("backButton").click();
-          app().document.getElementById("backButton").click();
-          app().document.querySelector('[data-answer-index="0"]').click();
-          app().document.getElementById("continueButton").click();
-          assert(app().eval("answers.length") === 1, "later answers should be removed");
-          assert(app().eval("answers[0].followUpValue === null"), "obsolete follow-up should be cleared");
-          assert(app().document.activeElement.id === "currentQuestionTitle", "new question should receive focus");
-        });
-
-        test("320px layout has no horizontal overflow and print styles are present", () => {
-          reset();
-          assert(app().document.documentElement.scrollWidth <= app().innerWidth, "mobile view must not scroll horizontally");
-          const styles = app().document.querySelector("style").textContent;
-          assert(styles.includes("@media print") && styles.includes("#toggleProductsButton"), "print styles must hide controls");
-          assert(styles.includes("break-inside: avoid"), "print should avoid splitting cards");
-        });
-
-        test("quiz controls are native, focusable buttons with visible focus styling", () => {
-          reset();
-          const answer = app().document.querySelector("[data-answer-index]");
-          assert(answer.tagName === "BUTTON" && answer.type === "button", "answer should be a native button");
-          assert(answer.tabIndex === 0, "answer should be in the keyboard tab order");
-          const styles = app().document.querySelector("style").textContent;
-          assert(styles.includes("button:focus-visible") && styles.includes("outline: 3px solid var(--pink)"), "keyboard focus should be visible");
-          assert(app().document.querySelector("#currentQuestionTitle").tabIndex === -1, "new question heading should be programmatically focusable");
-        });
-
-        test("home page copy matches the current questions", () => {
-          const request = new XMLHttpRequest();
-          request.open("GET", "../../index.html", false);
-          request.send();
-          assert(request.status === 200, "home page should load");
-          assert(request.responseText.includes("Wie gut passt dein Arbeitsplatz zu dir?"), "requested headline should appear");
-          assert(request.responseText.includes("Diese Bereiche schaust du dir an"), "new section heading should appear");
-          assert(request.responseText.includes("10 Fragen · Ohne Anmeldung"), "start CTA should show the real format");
-          assert(!request.responseText.includes("Vier Bereichswerte") && !request.responseText.includes("Beinfreiheit"), "outdated claims should be removed");
-          for (const area of ["Sitzen und Armauflage", "Bildschirm und Licht", "Maus, Tastatur und Laptop", "Konzentration und Bewegung"]) {
-            assert(request.responseText.includes(area), `missing area ${area}`);
-          }
-        });
-      } catch (error) {
-        results.push(`FAIL test runner: ${error.message}`);
-      } finally {
-        document.getElementById("test-results").textContent = results.join("\n");
+    function answerFollowup(ids) {
+      const group = page().querySelector(".followup-group");
+      assert(group, "Es wird keine Zusatzfrage angezeigt");
+      if (ids === null) {
+        page().getElementById("skip-followup").click();
+        return group.dataset.questionId;
       }
-    }, { once: true });
+      ids.forEach((id) => choose(".followup-group input", id));
+      page().getElementById("next-question").click();
+      return group.dataset.questionId;
+    }
+
+    async function complete(mode, answerFor, followupFor = () => null, context = "none") {
+      await start(mode, context);
+      const visited = [];
+      let guard = 0;
+      while (page().getElementById("quiz-view").hidden === false) {
+        if (guard++ > 45) throw new Error("Check ist nach 45 Aufgaben nicht abgeschlossen");
+        const questionGroup = page().querySelector(".question-group");
+        if (questionGroup) {
+          const id = questionGroup.dataset.questionId;
+          visited.push(id);
+          answerCurrent(answerFor(id));
+        } else {
+          const followupGroup = page().querySelector(".followup-group");
+          assert(followupGroup, "Es wird weder eine Haupt- noch eine Zusatzfrage angezeigt");
+          const id = followupGroup.dataset.questionId;
+          answerFollowup(followupFor(id));
+        }
+      }
+      assert(!page().getElementById("result-view").hidden, "Auswertung sollte angezeigt werden");
+      return visited;
+    }
+
+    const goodAnswer = (id) => id.startsWith("f") && Number(id.slice(1)) >= 10 ? "often" : "yes";
+    const uncertainAnswer = (id) => id.startsWith("f") && Number(id.slice(1)) >= 10 ? "unsure" : "unsure";
+    const negativeAnswer = (id) => id.startsWith("f") && Number(id.slice(1)) >= 10 ? "rarely" : "no";
+    const defaultReasons = {
+      f1: ["still_missing"],
+      f2: ["no"],
+      f6: ["too_dim"],
+      f7: ["far"],
+      f11: ["forget"],
+      f12: ["forget"],
+      f13: ["people"],
+      f14: ["notifications"],
+      f15: ["meetings"]
+    };
+
+    function resultText() {
+      return page().getElementById("result-view").innerText;
+    }
+
+    function productLabels() {
+      return [...page().querySelectorAll("#product-results .product-card h4")].map((heading) => heading.textContent);
+    }
+
+    async function runSuite() {
+      await test("Fragenkatalog enthält 15 stabile IDs und die festgelegten zehn Kernfragen", async () => {
+        await loadCheckup();
+        const data = app().CHECKUP_DATA;
+        assert(data.questions.length === 15, "Erwartet werden 15 Hauptfragen");
+        assert(data.quickQuestionIds.join(",") === "f1,f3,f4,f5,f7,f8,f11,f12,f13,f15", "Schnellcheck-Fragen stimmen nicht");
+        assert(new Set(data.questions.map((question) => question.id)).size === 15, "Fragen-IDs müssen eindeutig sein");
+      });
+
+      await test("Direktaufruf ohne Modus zeigt Auswahl statt einer leeren Seite", async () => {
+        await loadCheckup();
+        assert(!page().getElementById("setup-view").hidden, "Variantenwahl muss sichtbar sein");
+        assert(page().querySelectorAll('input[name="check-mode"]').length === 2, "Beide Varianten müssen auswählbar sein");
+        assert(page().getElementById("begin-check").disabled, "Start ohne Variantenwahl muss verhindert werden");
+      });
+
+      await test("Direktaufruf mit modus=kurz wählt den Schnellcheck vor", async () => {
+        await loadCheckup("kurz");
+        assert(page().querySelector('input[name="check-mode"][value="kurz"]').checked, "Schnellcheck muss vorausgewählt sein");
+        assert(!page().getElementById("begin-check").disabled, "Direkter Start muss möglich sein");
+        assert(app().SITE_CONFIG.variants.kurz.time, "Zeitangabe muss zentral konfiguriert sein");
+      });
+
+      await test("Freiwilliger Arbeitskontext ist nicht bewertet und gehört nicht zur Fragenzahl", async () => {
+        await start("kurz", "home");
+        assert(page().querySelector('input[name="work-context"][value="home"]').checked, "Kontext muss übernommen werden");
+        assert(page().querySelectorAll(".question-group").length === 1, "Kontext darf keine bewertete Frage sein");
+        assert(page().getElementById("question-counter").textContent === "Frage 1 von 10", "Nummerierung muss mit der ersten Frage beginnen");
+      });
+
+      await test("Weiter ist erst nach Auswahl einer Hauptantwort möglich", async () => {
+        await start("kurz");
+        assert(page().getElementById("next-question").disabled, "Weiter muss zunächst deaktiviert sein");
+        choose('input[name="main-answer"]', "yes");
+        assert(!page().getElementById("next-question").disabled, "Weiter muss nach der Auswahl verfügbar sein");
+      });
+
+      await test("Prüfhilfe ist ausklappbar und wird nicht automatisch geöffnet", async () => {
+        await start("kurz");
+        const guide = page().querySelector(".question-guide");
+        assert(guide && !guide.open, "Prüfhilfe muss anfangs geschlossen sein");
+        assert(guide.querySelector("summary").textContent.includes("So prüfst du es"), "Prüfhilfe braucht eine eindeutige Beschriftung");
+        assert(guide.querySelector("p").textContent.length > 10, "Prüfhilfe muss erklärenden Text enthalten");
+      });
+
+      await test("Einzelauswahl verwendet beschriftete native Radio-Buttons", async () => {
+        await start("kurz");
+        const radio = page().querySelector(".answer-choice input[type=radio]");
+        assert(radio && radio.labels.length > 0, "Radio-Buttons müssen ein zugehöriges Label haben");
+        assert(radio.closest("label").textContent.includes("Ja, problemlos"), "gesamte Antwortfläche muss beschriftet sein");
+      });
+
+      await test("Schnellcheck stellt genau zehn Fragen in der vorgegebenen Reihenfolge", async () => {
+        const visited = await complete("kurz", goodAnswer);
+        assert(visited.join(",") === "f1,f3,f4,f5,f7,f8,f11,f12,f13,f15", `Falsche Reihenfolge: ${visited.join(",")}`);
+        assert(page().getElementById("result-title").textContent.includes("passen bereits gut"), "positive Antworten dürfen keine künstlichen Maßnahmen erzeugen");
+      });
+
+      await test("Schnellcheck zeigt höchstens drei priorisierte Empfehlungen und klappt weitere auf", async () => {
+        await complete("kurz", negativeAnswer);
+        assert(page().querySelectorAll("#self-actions .action-card").length === 3, "Schnellcheck soll höchstens drei Empfehlungen priorisieren");
+        assert(!page().getElementById("additional-actions").hidden, "weitere erkannte Punkte müssen verfügbar bleiben");
+      });
+
+      await test("Ausführlicher Check stellt alle 15 Hauptfragen fortlaufend", async () => {
+        const visited = await complete("voll", goodAnswer);
+        assert(visited.join(",") === "f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13,f14,f15", "Vollcheck muss alle Fragen in Reihenfolge zeigen");
+        assert(page().getElementById("answer-list").children.length === 15, "Antwortübersicht muss alle Hauptfragen enthalten");
+      });
+
+      await test("Negative Antworten erhalten Maßnahmen, Ergebnis bleibt ohne Noten und Prozentwerte", async () => {
+        await complete("voll", negativeAnswer, (id) => defaultReasons[id] || ["no"]);
+        assert(page().querySelectorAll("#self-actions .action-card").length > 0, "Erkannte Probleme brauchen eigene Maßnahmen");
+        assert(page().querySelectorAll("#team-actions .action-card").length > 0, "Passende Teammaßnahmen müssen angezeigt werden");
+        assert(!resultText().includes("%") && !resultText().match(/\bNote\b|\bRisiko\s*\d/i), "Keine Prozent- oder Risikobewertung anzeigen");
+        assert(page().querySelectorAll("#area-results .area-card").length === 5, "Vollcheck muss alle fünf Bereiche auswerten");
+        assert(!resultText().includes("Offene Punkte: Keine"), "beantwortete Zusatzfragen dürfen nicht zugleich als offen ausgewiesen werden");
+      });
+
+      await test("Im Schnellcheck nicht gestellte Zusatzfragen erscheinen als noch zu prüfen", async () => {
+        await complete("kurz", (id) => id === "f1" ? "no" : goodAnswer(id));
+        assert(resultText().includes("Im Schnellcheck nicht vertieft"), "Nicht gestellte Vertiefung darf nicht als geklärt gelten");
+        assert(page().querySelector("#area-results").innerText.includes("Das kannst du noch prüfen"), "Offene Ergänzung muss sichtbar sein");
+      });
+
+      await test("Fußstütze nur bei bestätigtem fehlendem Fußkontakt empfehlen", async () => {
+        await complete("voll", (id) => id === "f1" ? "no" : goodAnswer(id), (id) => id === "f1" ? ["still_missing"] : null);
+        assert(productLabels().includes("Fußstütze"), "bestätigter fehlender Fußkontakt muss eine Fußstütze zeigen");
+        await complete("voll", (id) => id === "f1" ? "no" : goodAnswer(id), (id) => id === "f1" ? ["not_adjusted"] : null);
+        assert(!productLabels().includes("Fußstütze"), "ohne passende Einstellung darf keine Fußstütze empfohlen werden");
+      });
+
+      await test("Alternative Sitzmöglichkeit erst nach passender Einstellung vorschlagen", async () => {
+        await complete("voll", (id) => id === "f2" ? "no" : goodAnswer(id), (id) => id === "f2" ? ["no"] : null);
+        assert(!productLabels().includes("Bewegliche Sitzmöglichkeit"), "fehlende Einstellkenntnis muss erst zu Unterstützung führen");
+        await complete("voll", (id) => id === "f2" ? "no" : goodAnswer(id), (id) => id === "f2" ? ["yes"] : null);
+        assert(productLabels().includes("Bewegliche Sitzmöglichkeit"), "nach passenden Einstellungen darf eine alternative Sitzmöglichkeit erprobt werden");
+      });
+
+      await test("Mausprodukt richtet sich nach der gewählten Schwierigkeit", async () => {
+        await complete("voll", (id) => id === "f7" ? "no" : goodAnswer(id), (id) => id === "f7" ? ["shape"] : null);
+        assert(productLabels().includes("Alternative Mausform"), "unangenehme Mausform braucht eine passende Alternative");
+        assert(productLabels().includes("Trackball"), "Trackball darf als Vergleich gezeigt werden");
+        assert(!productLabels().includes("Geteilte Tastatur"), "Mausproblem darf keine Tastaturempfehlung erzeugen");
+      });
+
+      await test("Maus in Reichweite allein löst keine unpassende Geräteempfehlung aus", async () => {
+        await complete("voll", (id) => id === "f7" ? "no" : goodAnswer(id), (id) => id === "f7" ? ["far"] : null);
+        assert(productLabels().length === 0, "bei reinem Abstandsproblem erst Anordnung verbessern");
+      });
+
+      await test("Betrifft mich nicht erzeugt keine Laptop-Empfehlung", async () => {
+        await complete("voll", (id) => id === "f9" ? "na" : goodAnswer(id));
+        assert(!productLabels().some((label) => label.includes("Laptopständer") || label.includes("separater Tastatur")), "nicht zutreffende Laptopfrage darf kein Hilfsmittel auslösen");
+        const inputArea = [...page().querySelectorAll("#area-results .area-card")].find((card) => card.textContent.includes("Maus, Tastatur und Laptop"));
+        assert(inputArea && inputArea.textContent.includes("Nicht relevant"), "nicht zutreffende Frage muss neutral ausgewiesen werden");
+      });
+
+      await test("Kann ich nicht beurteilen bleibt offen und wird nicht positiv gewertet", async () => {
+        await complete("voll", uncertainAnswer);
+        assert(resultText().includes("noch zu prüfen"), "unklare Antworten müssen als offen erscheinen");
+        assert(!resultText().includes("passen bereits gut"), "unklare Antworten dürfen keinen positiven Abschluss auslösen");
+      });
+
+      await test("Laptopfrage bietet bei Bedarf die fachlich sinnvolle Option Betrifft mich nicht", async () => {
+        await start("voll");
+        while (page().querySelector(".question-group").dataset.questionId !== "f9") answerCurrent("yes");
+        assert([...page().querySelectorAll(".answer-choice")].some((label) => label.textContent.includes("Betrifft mich nicht")), "Laptopfrage braucht die nicht-zutreffend-Option");
+      });
+
+      await test("Ursache unklar lässt sich nicht mit benannten Ursachen kombinieren", async () => {
+        await start("voll");
+        while (page().querySelector(".question-group").dataset.questionId !== "f7") answerCurrent("yes");
+        answerCurrent("no");
+        choose(".followup-group input", "unknown");
+        choose(".followup-group input", "far");
+        assert(!page().querySelector('.followup-group input[value="unknown"]').checked, "Ursache unklar muss beim Benennen einer Ursache abgewählt werden");
+        assert(page().querySelector('.followup-group input[value="far"]').checked, "benannte Ursache muss auswählbar bleiben");
+      });
+
+      await test("Seltenes Aufstehen erzeugt eine Bewegungsempfehlung ohne pauschale Stehhilfe", async () => {
+        await complete("voll", (id) => id === "f11" ? "rarely" : goodAnswer(id), (id) => id === "f11" ? ["no_standing"] : null);
+        assert(page().getElementById("self-actions").innerText.includes("kurzen Gang"), "Bewegung muss trotz fehlender Stehmöglichkeit thematisiert werden");
+        assert(!productLabels().includes("Stehmatte") && !productLabels().includes("Schreibtischfahrrad"), "keine unpassenden Bewegungshilfen vorschlagen");
+      });
+
+      await test("Arbeitslast als Hindernis führt zu einem passenden Teamhinweis", async () => {
+        await complete("voll", (id) => id === "f12" ? "rarely" : goodAnswer(id), (id) => id === "f12" ? ["workload"] : null);
+        assert(page().getElementById("team-actions").innerText.includes("Arbeitsmenge"), "Arbeitslast muss im Teamhinweis benannt werden");
+      });
+
+      await test("Kontext passt Empfehlungen an, ohne die Bewertung zu verändern", async () => {
+        await complete("voll", (id) => id === "f1" ? "no" : goodAnswer(id), (id) => id === "f1" ? ["still_missing"] : null, "home");
+        assert(page().getElementById("self-actions").innerText.includes("Arbeitsplatz zu Hause"), "Homeoffice-Kontext muss die Empfehlung ergänzen");
+        assert(!app().location.search.includes("home"), "Arbeitskontext darf nicht in der URL stehen");
+      });
+
+      await test("Vom Schnellcheck zum Vollcheck bleiben alle zehn Antworten erhalten", async () => {
+        await complete("kurz", goodAnswer);
+        page().getElementById("deepen-check").click();
+        assert(!page().getElementById("quiz-view").hidden, "Vertiefung muss ohne Seitenneuladen starten");
+        assert(page().querySelector(".question-group").dataset.questionId === "f2", "es müssen nur die fünf noch fehlenden Hauptfragen kommen");
+        while (!page().getElementById("quiz-view").hidden) {
+          const group = page().querySelector(".question-group");
+          if (group) answerCurrent(goodAnswer(group.dataset.questionId));
+          else answerFollowup(["no"]);
+        }
+        assert(page().getElementById("answer-list").children.length === 15, "übernommene und neue Antworten müssen zusammen vollständig sein");
+        assert(page().getElementById("answer-list").children[2].textContent.includes("Ja, problemlos"), "bestehende Antwort F3 muss erhalten bleiben");
+        assert(new URLSearchParams(app().location.search).get("modus") === "voll", "URL muss nur den Modus kennzeichnen");
+      });
+
+      await test("Vertiefung stellt Zusatzfragen zu bereits gegebenen Antworten", async () => {
+        await complete("kurz", (id) => id === "f1" ? "no" : goodAnswer(id));
+        page().getElementById("deepen-check").click();
+        assert(page().querySelector(".followup-group")?.dataset.questionId === "f1", "relevante Zusatzfrage zu einer übernommenen Antwort muss erscheinen");
+        assert(page().querySelector("#question-title").textContent.includes("Fehlt der vollständige Fußkontakt"), "Zusatzfrage muss zum übernommenen Fußkontaktproblem passen");
+      });
+
+      await test("Nachträgliche Änderung einer Hauptantwort entfernt veraltete Zusatzantworten", async () => {
+        await complete("voll", (id) => id === "f7" ? "no" : goodAnswer(id), (id) => id === "f7" ? ["shape"] : null);
+        page().querySelector("#answer-list [data-edit-question=f7]").click();
+        choose('input[name="main-answer"]', "yes");
+        page().getElementById("next-question").click();
+        assert(page().getElementById("result-view").hidden === false, "nach der Änderung muss die Auswertung neu berechnet werden");
+        assert(!productLabels().includes("Alternative Mausform") && !productLabels().includes("Trackball"), "veraltete Mausprobleme dürfen keine Produkte behalten");
+        assert(page().querySelector("#answer-list [data-edit-question=f7]").textContent.includes("Ja, problemlos"), "aktuelle Antwort muss in der Übersicht stehen");
+      });
+
+      await test("PDF-Schaltfläche ruft den Browserdruck auf", async () => {
+        await complete("kurz", (id) => id === "f1" ? "no" : goodAnswer(id));
+        const sourceDetails = [...page().querySelectorAll("#result-view .source-group")];
+        assert(sourceDetails.length > 0 && sourceDetails.some((detail) => !detail.open), "Quellenübersicht muss zunächst ausklappbar sein");
+        app().dispatchEvent(new (app().Event)("beforeprint"));
+        assert(sourceDetails.every((detail) => detail.open), "Quellen müssen für die Druckansicht geöffnet werden");
+        app().dispatchEvent(new (app().Event)("afterprint"));
+        assert(sourceDetails.every((detail) => !detail.open), "Ansichtszustand muss nach dem Drucken wiederhergestellt werden");
+        let called = false;
+        app().print = () => { called = true; };
+        page().getElementById("print-results").click();
+        assert(called, "Druckdialog wurde nicht aufgerufen");
+        assert([...page().styleSheets].some((sheet) => {
+          try { return [...sheet.cssRules].some((rule) => rule.conditionText?.includes("print")); }
+          catch { return false; }
+        }), "Druckregeln müssen vorhanden sein");
+      });
+
+      await test("Antworten und Arbeitskontext werden nicht in Webspeicher oder Cookies geschrieben", async () => {
+        await complete("kurz", (id) => id === "f1" ? "no" : goodAnswer(id), () => null, "home");
+        assert(app().localStorage.length === 0, "localStorage darf keine Checkdaten enthalten");
+        assert(app().sessionStorage.length === 0, "sessionStorage darf keine Checkdaten enthalten");
+        assert(app().document.cookie === "", "der Check darf keine Cookies setzen");
+        assert(new URLSearchParams(app().location.search).get("modus") === "kurz", "nur der ausgewählte Modus darf in der URL stehen");
+      });
+
+      await test("Neustart löscht Antworten, Kontext und Modus aus dem Arbeitsspeicher", async () => {
+        await complete("kurz", goodAnswer, () => null, "home");
+        page().getElementById("restart-check").click();
+        assert(!page().getElementById("setup-view").hidden, "Neustart muss zur Auswahl führen");
+        assert(!page().querySelector('input[name="work-context"][value="home"]').checked, "Kontext muss zurückgesetzt werden");
+        assert(new URLSearchParams(app().location.search).get("modus") === null, "Modus muss bei Neustart entfernt werden");
+      });
+
+      await test("Startseite bietet beide Varianten, neun FAQs und Quellenübersicht", async () => {
+        const doc = homeDesktop.contentDocument;
+        assert(doc.querySelectorAll('#check-auswahl .hero-variant a[href*="modus="]').length === 2, "beide direkten Startlinks müssen vorhanden sein");
+        assert(doc.querySelector(".main-nav .nav-cta").hash === "#check-auswahl", "Header-CTA muss zur Variantenwahl scrollen");
+        const sections = [...doc.querySelectorAll("main > section")].map((section) => section.id);
+        assert(sections.slice(1, 8).join(",") === "ablauf,pruefbereiche,beispiel,ergothek,broschuere,grundlagen,fragen", "Startseitenabschnitte müssen nach der Checkauswahl in der gewünschten Reihenfolge folgen");
+        assert(doc.querySelectorAll(".faq-list details").length === 9, "alle neun FAQs müssen verfügbar sein");
+        assert(doc.querySelectorAll("#quellenliste a").length >= 9, "Quellenübersicht muss befüllt sein");
+        assert(doc.querySelector("#broschuere").hidden, "Broschüre ohne Dateien muss verborgen bleiben");
+      });
+
+      await test("Mobile Navigation lässt sich mit Tastatur und Schaltfläche öffnen", async () => {
+        const doc = homeMobile.contentDocument;
+        const toggle = doc.querySelector(".nav-toggle");
+        assert(toggle && toggle.getAttribute("aria-expanded") === "false", "Menü muss zugänglich geschlossen beginnen");
+        toggle.click();
+        assert(toggle.getAttribute("aria-expanded") === "true", "Menü muss seinen geöffneten Zustand melden");
+        assert(doc.getElementById("hauptnavigation").classList.contains("is-open"), "Navigation muss sichtbar werden");
+        doc.dispatchEvent(new (homeMobile.contentWindow.KeyboardEvent)("keydown", { key: "Escape", bubbles: true }));
+        assert(toggle.getAttribute("aria-expanded") === "false", "Escape muss das Menü schließen");
+      });
+
+      await test("Startseite bleibt bei 320px und Desktopbreite ohne horizontalen Überlauf", async () => {
+        for (const [testFrame, label] of [[homeDesktop, "Desktop"], [homeMobile, "Mobil"]]) {
+          const win = testFrame.contentWindow;
+          assert(win.document.documentElement.scrollWidth <= win.innerWidth, `${label}: horizontaler Überlauf`);
+          assert([...win.document.images].filter((image) => image.hasAttribute("src") && image.getAttribute("src").trim()).every((image) => image.complete && image.naturalWidth > 0), `${label}: Bildasset fehlt`);
+        }
+      });
+
+      await test("Navigation und sichtbare Inhalte verwenden barrierearme Sprache und Labels", async () => {
+        const doc = homeDesktop.contentDocument;
+        assert(doc.documentElement.lang === "de", "Seitensprache muss ausgezeichnet sein");
+        assert(doc.querySelector(".skip-link"), "Sprunglink zum Inhalt fehlt");
+        assert([...doc.querySelectorAll("button")].every((button) => button.getAttribute("aria-label") || button.textContent.trim()), "Schaltflächen brauchen zugängliche Namen");
+        assert(doc.querySelectorAll("#pruefbereiche svg.line-icon").length === 5, "fünf einheitliche SVG-Bereichsicons müssen vorhanden sein");
+      });
+
+      await test("ERGOthek- und Quellenlinks sind HTTPS-Links mit sicherem neuen Tab", async () => {
+        const links = [...homeDesktop.contentDocument.querySelectorAll("#ergothek a, #quellenliste a")];
+        assert(links.length >= 10, "ERGOthek- und Quellenlinks fehlen");
+        assert(links.every((link) => link.protocol === "https:"), "externe Quellen müssen HTTPS verwenden");
+        assert(links.filter((link) => link.target === "_blank").every((link) => link.rel.includes("noopener")), "neue Tabs müssen sicher geöffnet werden");
+      });
+    }
+
+    Promise.all([
+      new Promise((resolve) => homeDesktop.addEventListener("load", resolve, { once: true })),
+      new Promise((resolve) => homeMobile.addEventListener("load", resolve, { once: true }))
+    ]).then(runSuite).catch((error) => record("Testlauf initialisieren", error));
   </script>
 </body>
 </html>

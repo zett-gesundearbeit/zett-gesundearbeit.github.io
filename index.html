@@ -1,846 +1,257 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
 <head>
-  <meta charset="UTF-8">
-
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1.0"
-  >
-
-  <meta
-    name="description"
-    content="ZeTT Gesunde Arbeit – Check-up für einen ergonomischen und gesunden Bildschirmarbeitsplatz."
-  >
-
-  <title>
-    ZeTT Gesunde Arbeit – Bildschirmarbeitsplatz-Check
-  </title>
-
-  <style>
-    :root {
-      --pink: #e5007d;
-      --magenta: #b0007d;
-      --purple: #662483;
-      --blue: #34358c;
-      --dark-purple: #40205f;
-      --text: #28222d;
-      --muted: #6f6775;
-      --white: #ffffff;
-      --soft: #f7f3f8;
-      --border: #e2dbe6;
-      --shadow: 0 18px 55px rgba(77, 35, 111, 0.14);
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
-
-    body {
-      margin: 0;
-      font-family: Arial, Helvetica, sans-serif;
-      line-height: 1.6;
-      color: var(--text);
-      background: var(--white);
-    }
-
-    img {
-      display: block;
-      max-width: 100%;
-    }
-
-    a {
-      color: inherit;
-    }
-
-    .container {
-      width: min(1180px, calc(100% - 40px));
-      margin: 0 auto;
-    }
-
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 1000;
-      background: rgba(255, 255, 255, 0.97);
-      border-bottom: 1px solid var(--border);
-      backdrop-filter: blur(10px);
-    }
-
-    .navigation {
-      min-height: 78px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 28px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-      color: var(--purple);
-      text-decoration: none;
-    }
-
-    .brand-logos {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-
-    .brand-logo {
-      height: 48px;
-      display: flex;
-      align-items: center;
-    }
-
-    .brand-logo img {
-      height: 100%;
-      width: auto;
-      max-width: 140px;
-    }
-
-    .brand-divider {
-      width: 2px;
-      height: 38px;
-      background: var(--border);
-    }
-
-    .brand-text {
-      line-height: 1.15;
-    }
-
-    .brand-text strong {
-      display: block;
-      font-size: 1.05rem;
-      font-weight: 800;
-      color: var(--dark-purple);
-    }
-
-    .brand-text span {
-      display: block;
-      color: var(--muted);
-      font-size: 0.8rem;
-      font-weight: 500;
-    }
-
-    .brand-badge {
-      display: inline-block;
-      padding: 4px 10px;
-      margin-left: 8px;
-      border-radius: 6px;
-      background: linear-gradient(90deg, #e5007d, #b0007d);
-      color: var(--white);
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
-
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 24px;
-    }
-
-    .nav-links a {
-      color: var(--dark-purple);
-      font-weight: 700;
-      text-decoration: none;
-    }
-
-    .nav-links a:hover {
-      color: var(--pink);
-    }
-
-    .nav-checkup {
-      padding: 11px 18px;
-      border-radius: 9px;
-      color: var(--white) !important;
-      background:
-        linear-gradient(
-          90deg,
-          var(--pink),
-          var(--purple)
-        );
-    }
-
-    /* Titelbereich */
-
-    .hero {
-      position: relative;
-      overflow: hidden;
-      padding: 44px 0;
-      color: var(--white);
-      background:
-        linear-gradient(
-          110deg,
-          var(--pink),
-          var(--purple) 58%,
-          var(--blue)
-        );
-    }
-
-    .hero::before {
-      content: "";
-      position: absolute;
-      width: 420px;
-      height: 420px;
-      top: -220px;
-      right: -80px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    .hero-grid {
-      position: relative;
-      z-index: 1;
-
-      display: grid;
-
-      /*
-        Linke Spalte: Überschrift und Text.
-        Rechte Spalte: ausschließlich das Maskottchen.
-      */
-      grid-template-columns:
-        minmax(0, 1.15fr)
-        minmax(280px, 0.85fr);
-
-      align-items: center;
-      gap: 64px;
-    }
-
-    .hero-content {
-      min-width: 0;
-    }
-
-    .eyebrow {
-      margin: 0 0 14px;
-      font-size: 0.88rem;
-      font-weight: 800;
-      letter-spacing: 0.11em;
-      text-transform: uppercase;
-    }
-
-    .hero h1 {
-      max-width: 760px;
-      margin: 0 0 18px;
-      font-size: clamp(2.6rem, 5.1vw, 4.45rem);
-      line-height: 1.04;
-      overflow-wrap: break-word;
-    }
-
-    .hero-text {
-      max-width: 700px;
-      margin: 0 0 24px;
-      font-size: 1.1rem;
-    }
-
-    .button-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-    }
-
-    .button {
-      display: inline-block;
-      padding: 15px 24px;
-      border: 2px solid var(--white);
-      border-radius: 10px;
-      color: var(--purple);
-      background: var(--white);
-      font-weight: 800;
-      text-align: center;
-      text-decoration: none;
-      transition:
-        transform 0.2s ease,
-        background 0.2s ease,
-        color 0.2s ease;
-    }
-
-    .button:hover {
-      transform: translateY(-2px);
-    }
-
-    .button-secondary {
-      color: var(--white);
-      background: transparent;
-    }
-
-    .button-secondary:hover {
-      color: var(--purple);
-      background: var(--white);
-    }
-
-    .button-note {
-      display: block;
-      margin-top: 2px;
-      font-size: 0.8rem;
-      font-weight: 600;
-    }
-
-    /*
-      Das Maskottchen bleibt vollständig in seiner eigenen Spalte.
-      Es wird nicht absolut positioniert und kann den Titel deshalb
-      nicht überdecken.
-    */
-
-    .hero-mascot {
-      width: 100%;
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .hero-mascot img {
-      width: 100%;
-      max-width: 370px;
-      max-height: 440px;
-      object-fit: contain;
-      object-position: center;
-      border-radius: 24px;
-      box-shadow: 0 24px 60px rgba(34, 13, 58, 0.28);
-    }
-
-    /* Inhaltsbereiche */
-
-    section {
-      padding: 88px 0;
-    }
-
-    .section-heading {
-      max-width: 800px;
-      margin-bottom: 46px;
-    }
-
-    .section-heading h2 {
-      margin: 0 0 16px;
-      color: var(--dark-purple);
-      font-size: clamp(2rem, 4vw, 3.25rem);
-      line-height: 1.15;
-    }
-
-    .section-heading p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 1.08rem;
-    }
-
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 24px;
-    }
-
-    .step {
-      padding: 30px;
-      border: 1px solid var(--border);
-      border-radius: 17px;
-      background: var(--white);
-      box-shadow: var(--shadow);
-    }
-
-    .step-number {
-      width: 48px;
-      height: 48px;
-      margin-bottom: 20px;
-      display: grid;
-      place-items: center;
-      border-radius: 50%;
-      color: var(--white);
-      background:
-        linear-gradient(
-          135deg,
-          var(--pink),
-          var(--purple)
-        );
-      font-weight: 900;
-    }
-
-    .step h3 {
-      margin: 0 0 12px;
-      color: var(--dark-purple);
-      font-size: 1.27rem;
-    }
-
-    .step p {
-      margin: 0;
-      color: var(--muted);
-    }
-
-    .topics {
-      background:
-        linear-gradient(
-          180deg,
-          var(--white),
-          var(--soft)
-        );
-    }
-
-    .topic-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 22px;
-    }
-
-    .topic {
-      display: grid;
-      grid-template-columns: 56px 1fr;
-      gap: 18px;
-      padding: 26px;
-      border: 1px solid var(--border);
-      border-radius: 15px;
-      background: var(--white);
-      box-shadow: 0 10px 30px rgba(77, 35, 111, 0.08);
-    }
-
-    .topic-icon {
-      width: 56px;
-      height: 56px;
-      display: grid;
-      place-items: center;
-      border-radius: 14px;
-      color: var(--white);
-      background:
-        linear-gradient(
-          135deg,
-          var(--pink),
-          var(--purple)
-        );
-      font-size: 1.3rem;
-      font-weight: 900;
-    }
-
-    .topic h3 {
-      margin: 0 0 8px;
-      color: var(--dark-purple);
-    }
-
-    .topic p {
-      margin: 0;
-      color: var(--muted);
-    }
-
-    .checkup-section {
-      color: var(--white);
-      background:
-        linear-gradient(
-          110deg,
-          var(--pink),
-          var(--purple),
-          var(--blue)
-        );
-    }
-
-    .checkup-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 42px;
-    }
-
-    .checkup-grid > * {
-      min-width: 0;
-    }
-
-    .checkup-grid h2 {
-      margin: 0 0 16px;
-      font-size: clamp(2.1rem, 4vw, 3.5rem);
-      line-height: 1.15;
-      overflow-wrap: break-word;
-    }
-
-    .checkup-grid p {
-      max-width: 760px;
-      margin: 0;
-      font-size: 1.08rem;
-    }
-
-    .notice {
-      padding: 22px;
-      border-left: 5px solid var(--pink);
-      border-radius: 12px;
-      color: var(--muted);
-      background: var(--soft);
-    }
-
-    footer {
-      padding: 36px 0;
-      border-top: 1px solid var(--border);
-      background: var(--white);
-    }
-
-    .footer-content {
-      display: flex;
-      justify-content: space-between;
-      gap: 28px;
-      color: var(--muted);
-    }
-
-    .footer-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 18px;
-    }
-
-    .footer-links a {
-      color: var(--muted);
-      text-decoration: none;
-    }
-
-    .footer-links a:hover {
-      color: var(--pink);
-    }
-
-    /* Tablet */
-
-    @media (max-width: 960px) {
-      .hero-grid {
-        grid-template-columns:
-          minmax(0, 1.1fr)
-          minmax(280px, 0.9fr);
-
-        gap: 36px;
-      }
-
-      .hero-mascot img {
-        max-width: 330px;
-        max-height: 390px;
-      }
-
-      .steps {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    /*
-      Auf kleineren Bildschirmen steht das Maskottchen unter dem Titel.
-      Es überlappt auch dort keinen Text.
-    */
-
-    @media (max-width: 780px) {
-      .hero-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .hero-content {
-        order: 1;
-      }
-
-      .hero-mascot {
-        order: 2;
-      }
-
-      .hero-mascot img {
-        width: min(100%, 430px);
-      }
-
-      .topic-grid,
-      .checkup-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .nav-links a:not(.nav-checkup) {
-        display: none;
-      }
-
-      .nav-links .nav-checkup {
-        display: none;
-      }
-    }
-
-    @media (max-width: 600px) {
-      .container {
-        width: min(100% - 28px, 1180px);
-      }
-
-      .hero {
-        padding: 42px 0;
-      }
-
-      .hero h1 {
-        font-size: clamp(2.3rem, 12vw, 3.5rem);
-      }
-
-      section {
-        padding: 68px 0;
-      }
-
-      .button-group {
-        flex-direction: column;
-      }
-
-      .button {
-        width: 100%;
-      }
-
-      .brand-logo img {
-        max-width: 100px;
-      }
-
-      .brand-text span {
-        display: none;
-      }
-
-      .footer-content {
-        flex-direction: column;
-      }
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Prüfe deinen Bildschirmarbeitsplatz, vertiefe dein Wissen und probiere ergonomische Hilfsmittel aus der ERGOthek des ZeTT aus.">
+  <meta name="theme-color" content="#662483">
+  <title>ZeTT Gesunde Arbeit – Arbeitsplatz-Check, Wissen und ERGOthek</title>
+  <link rel="stylesheet" href="styles/site.css">
+  <script src="scripts/site-config.js" defer></script>
+  <script src="scripts/checkup-data.js" defer></script>
+  <script src="scripts/home.js" defer></script>
 </head>
-
 <body>
-  <header>
-    <nav class="container navigation">
-      <a class="brand" href="index.html">
-        <div class="brand-logos">
-          <div class="brand-logo">
-            <img src="images/cropped-ZeTT_Wort-Bild-Marke.png" alt="ZeTT - Zentrum Digitale Transformation Thüringen" />
-          </div>
-          <div class="brand-divider"></div>
-          <div class="brand-text">
-            <strong>Gesunde Arbeit</strong>
-            <span>Bildschirmarbeitsplatz-Check</span>
-          </div>
-        </div>
+  <a class="skip-link" href="#hauptinhalt">Zum Inhalt springen</a>
+  <header class="site-header">
+    <div class="container nav-shell">
+      <a class="brand" href="index.html" aria-label="ZeTT Gesunde Arbeit – Startseite">
+        <img src="images/cropped-ZeTT_Wort-Bild-Marke.png" alt="ZeTT und Zukunftszentren">
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-name">Gesunde Arbeit</span>
       </a>
-
-      <div class="nav-links">
-        <a href="#ablauf">Ablauf</a>
-        <a href="#themen">Prüfbereiche</a>
-        <a href="#hinweise">Hinweise</a>
-
-        <a class="nav-checkup" href="checkup.html">
-          Check starten
-        </a>
-      </div>
-    </nav>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="hauptnavigation" aria-label="Navigation öffnen">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M4 6h16M4 12h16M4 18h16"></path>
+        </svg>
+      </button>
+      <nav class="main-nav" id="hauptnavigation" aria-label="Hauptnavigation">
+        <a href="#check-auswahl">Arbeitsplatz-Check</a>
+        <a href="#pruefbereiche">Prüfbereiche</a>
+        <a href="#ergothek">ERGOthek</a>
+        <a href="#broschuere" data-brochure-link hidden>Broschüre</a>
+        <a href="#fragen">Häufige Fragen</a>
+        <a class="nav-cta" href="#check-auswahl">Check starten</a>
+      </nav>
+    </div>
   </header>
 
-  <main>
-    <section class="hero">
+  <main id="hauptinhalt">
+    <section class="hero" aria-labelledby="hero-title">
       <div class="container hero-grid">
-        <div class="hero-content">
-          <p class="eyebrow">
-            ZeTT Gesunde Arbeit
-          </p>
-
-          <h1>
-            Wie gut passt dein Arbeitsplatz zu dir?
-          </h1>
-
-          <p class="hero-text">
-            Beantworte zehn Fragen und erhalte konkrete Tipps sowie
-            Hilfsmittel aus der ERGOthek zum Ausprobieren.
-          </p>
-
-          <div class="button-group">
-            <a class="button" href="checkup.html">
-              Check starten
-              <span class="button-note">10 Fragen · Ohne Anmeldung</span>
-            </a>
-
-            <a class="button button-secondary" href="#ablauf">
-              Mehr erfahren
-            </a>
+        <div class="hero-copy">
+          <p class="eyebrow">ZeTT · Gesunde Arbeit</p>
+          <h1 id="hero-title">Wie gut passt dein Arbeitsplatz zu dir?</h1>
+          <p>Ob im Büro oder im Homeoffice – finde heraus, was an deinem Bildschirmarbeitsplatz bereits gut funktioniert und wo du etwas verbessern kannst.</p>
+          <p>Erhalte persönliche Empfehlungen für deinen Arbeitsalltag und entdecke passende Hilfsmittel aus der ERGOthek des ZeTT.</p>
+          <div class="hero-entries" id="check-auswahl" aria-label="Checkvariante auswählen">
+            <article class="hero-variant">
+              <h2>Schnellcheck</h2>
+              <p>Für einen schnellen Überblick.</p>
+              <ul class="hero-variant-meta">
+                <li><strong>Umfang</strong><span>10 Fragen</span></li>
+                <li><strong>Zeit</strong><span data-variant-time="kurz">ca. 2–3 Minuten</span></li>
+                <li><strong>Ergebnis</strong><span>Deine wichtigsten Verbesserungsvorschläge.</span></li>
+              </ul>
+              <a class="button" href="checkup.html?modus=kurz">Schnellcheck starten</a>
+            </article>
+            <article class="hero-variant">
+              <h2>Ausführlicher Check</h2>
+              <p>Für eine genauere Betrachtung.</p>
+              <ul class="hero-variant-meta">
+                <li><strong>Umfang</strong><span>15 Fragen und individuelle Zusatzfragen</span></li>
+                <li><strong>Zeit</strong><span data-variant-time="voll">ca. 5–7 Minuten</span></li>
+                <li><strong>Ergebnis</strong><span>Dein persönlicher Maßnahmenplan.</span></li>
+              </ul>
+              <a class="button" href="checkup.html?modus=voll">Ausführlichen Check starten</a>
+            </article>
+          </div>
+          <p class="hero-time-note">Die Zeitangaben sind geschätzte Richtwerte.</p>
+          <div class="trust-row" aria-label="Hinweise zum Check">
+            <span>Kostenlos</span>
+            <span>Ohne Anmeldung</span>
+            <span>Keine Speicherung deiner Antworten</span>
           </div>
         </div>
-
         <div class="hero-mascot">
-          <img
-            src="images/maskottchen-titel.png"
-            alt="ZeTT-Maskottchen für gesundes Arbeiten am Bildschirmarbeitsplatz"
-          >
+          <img src="images/maskottchen-titel.png" alt="ZeTT-Maskottchen" width="1122" height="1403">
         </div>
       </div>
     </section>
 
-    <section id="ablauf">
+    <section class="section section-muted" id="ablauf" aria-labelledby="ablauf-title">
       <div class="container">
         <div class="section-heading">
-          <p class="eyebrow" style="color: #e5007d;">
-            Ablauf
-          </p>
-
-          <h2>
-            In drei Schritten zur persönlichen Auswertung
-          </h2>
-
-          <p>
-            Die Antworten werden direkt im Browser verarbeitet und nicht
-            gespeichert.
-          </p>
+          <p class="eyebrow">So funktioniert der Check</p>
+          <h2 id="ablauf-title">Von der Beobachtung zum nächsten Schritt</h2>
         </div>
-
         <div class="steps">
           <article class="step">
-            <div class="step-number">1</div>
-
-            <h3>Zehn Fragen beantworten</h3>
-
-            <p>
-              Bewerte die tatsächlichen Bedingungen an deinem
-              Bildschirmarbeitsplatz.
-            </p>
+            <h3>Fragen beantworten und ausprobieren</h3>
+            <p>Beziehe deine Antworten auf einen üblichen Arbeitstag und prüfe die beschriebenen Situationen direkt an deinem Arbeitsplatz.</p>
           </article>
-
           <article class="step">
-            <div class="step-number">2</div>
-
-            <h3>Hinweise zu vier Bereichen erhalten</h3>
-
-            <p>
-              Du siehst, was bereits passt, wo Verbesserungen möglich
-              sind und welche Punkte noch geprüft werden sollten.
-            </p>
+            <h3>Persönliche Auswertung erhalten</h3>
+            <p>Sieh, was bereits gut funktioniert und welche Punkte du noch verbessern oder genauer prüfen kannst.</p>
           </article>
-
           <article class="step">
-            <div class="step-number">3</div>
-
-            <h3>Gezielt verbessern</h3>
-
-            <p>
-              Du erhältst priorisierte Maßnahmen und passende
-              Hilfsmittel für deine konkreten Problembereiche.
-            </p>
+            <h3>Arbeitsplatz gezielt verbessern</h3>
+            <p>Probiere passende Veränderungen aus und sprich notwendige Anpassungen im Team oder Betrieb an.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="topics" id="themen">
+    <section class="section" id="pruefbereiche" aria-labelledby="topics-title">
       <div class="container">
         <div class="section-heading">
-          <p class="eyebrow" style="color: #e5007d;">
-            Prüfbereiche
-          </p>
-
-          <h2>
-            Diese Bereiche schaust du dir an
-          </h2>
-
-          <p>
-            Ergonomisches Arbeiten entsteht durch das Zusammenspiel
-            von Einrichtung, Technik, Arbeitsumgebung und Arbeitsweise.
-          </p>
+          <p class="eyebrow">Was wird geprüft?</p>
+          <h2 id="topics-title">Fünf Bereiche, die zusammenspielen</h2>
+          <p>Gesundes Arbeiten entsteht durch passende Ausstattung, Arbeitsumgebung, Arbeitsorganisation und Möglichkeiten, das eigene Verhalten anzupassen.</p>
         </div>
-
         <div class="topic-grid">
           <article class="topic">
-            <div class="topic-icon">1</div>
-
-            <div>
-              <h3>Sitzen und Armauflage</h3>
-
-              <p>
-                Sitzposition, bewegliche Rückenlehne und eine bequeme
-                Armauflage mit lockeren Schultern.
-              </p>
-            </div>
+            <svg class="line-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18h22M8 18V9h9v9M9 22v5m14-9v9M17 11h7v7"/><path d="M11 7V5m8 2V5"/></svg>
+            <div><h3>Sitzen und Arbeitsplatzgestaltung</h3><p>Passen Bürostuhl, Schreibtisch und Armauflage zu deinen Bedürfnissen?</p></div>
           </article>
-
           <article class="topic">
-            <div class="topic-icon">2</div>
-
-            <div>
-              <h3>Bildschirm und Licht</h3>
-
-              <p>
-                Entspannte Kopfhaltung am Hauptbildschirm sowie Licht,
-                Blendung und Spiegelungen.
-              </p>
-            </div>
+            <svg class="line-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="22" height="16" rx="1"/><path d="M16 21v5m-6 2h12m-5-23 5 5m-5-5-5 5"/></svg>
+            <div><h3>Bildschirm, Sehen und Beleuchtung</h3><p>Kannst du entspannt lesen und arbeiten, ohne durch Blendung oder Spiegelungen gestört zu werden?</p></div>
           </article>
-
           <article class="topic">
-            <div class="topic-icon">3</div>
-
-            <div>
-              <h3>Maus, Tastatur und Laptop</h3>
-
-              <p>
-                Körpernahes Tippen und Bedienen der Maus sowie die
-                getrennte Positionierung von Laptopbildschirm und Tastatur.
-              </p>
-            </div>
+            <svg class="line-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="18" height="12" rx="2"/><path d="M2 23h22M9 13h8m-8 3h8"/><path d="M26 10v9a3 3 0 0 1-3 3h-2"/></svg>
+            <div><h3>Maus, Tastatur und Laptop</h3><p>Sind deine Arbeitsmittel so angeordnet, dass du sie bequem bedienen kannst?</p></div>
           </article>
-
           <article class="topic">
-            <div class="topic-icon">4</div>
-
-            <div>
-              <h3>Konzentration und Bewegung</h3>
-
-              <p>
-                Konzentriertes Arbeiten ohne häufigen Lärm, Wechsel
-                zwischen Sitzen, Stehen und Gehen sowie bildschirmfreie Pausen.
-              </p>
-            </div>
+            <svg class="line-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="11"/><path d="M16 9v7l5 3M5 5l4 4m14 14 4 4"/></svg>
+            <div><h3>Bewegung und Erholung</h3><p>Hast du ausreichend Gelegenheit, deine Haltung zu verändern und längere Sitzphasen zu unterbrechen?</p></div>
+          </article>
+          <article class="topic">
+            <svg class="line-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 26V9h22v17M3 26h26M10 14h12m-12 5h8"/><circle cx="24" cy="22" r="3"/></svg>
+            <div><h3>Arbeitsumgebung und Arbeitsorganisation</h3><p>Ermöglichen dir deine Arbeitsbedingungen konzentriertes Arbeiten und regelmäßige Erholung?</p></div>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="checkup-section">
-      <div class="container checkup-grid">
-        <div>
-          <h2>
-            Starte jetzt den Bildschirmarbeitsplatz-Check
-          </h2>
-
-          <p>
-            Beantworte zehn Fragen und erhalte konkrete Tipps sowie
-            Hilfsmittel aus der ERGOthek zum Ausprobieren.
-          </p>
+    <section class="section section-muted" id="beispiel" aria-labelledby="example-title">
+      <div class="container example-grid">
+        <div class="section-heading">
+          <p class="eyebrow">Beispielauswertung</p>
+          <h2 id="example-title">Mehr Bewegung im Arbeitsalltag</h2>
+          <p>Die Auswertung verbindet konkrete eigene Schritte mit Ideen, die du im Team besprechen kannst. Hilfsmittel bleiben eine Möglichkeit zum Ausprobieren.</p>
         </div>
-
-        <a class="button" href="checkup.html">
-          Check starten
-          <span class="button-note">10 Fragen · Ohne Anmeldung</span>
-        </a>
+        <div class="example-result">
+          <span class="example-label">Beispiel – keine persönliche Auswertung</span>
+          <h3>Das kannst du direkt ausprobieren</h3>
+          <p>Nutze passende Wege oder Aufgaben für kurze Bewegung zwischendurch und wechsle deine Haltung, wenn es in den Arbeitsablauf passt.</p>
+          <h4>Das kannst du im Team ansprechen</h4>
+          <p>Prüft gemeinsam, ob Termine, Aufgaben und Ausstattung kurze Bewegungswechsel zulassen.</p>
+          <h4>Das könntest du aus der ERGOthek ausprobieren</h4>
+          <p>Je nach Arbeitsplatz kann eine alternative Bewegungsmöglichkeit einen praktischen Vergleich ermöglichen.</p>
+        </div>
       </div>
     </section>
 
-    <section id="hinweise">
+    <section class="section" id="ergothek" aria-labelledby="ergothek-title">
+      <div class="container ergothek-grid">
+        <div class="ergothek-copy">
+          <p class="eyebrow">Hilfsmittel ausprobieren</p>
+          <h2 id="ergothek-title">Erst ausprobieren, dann entscheiden</h2>
+          <h3>Die ERGOthek des ZeTT</h3>
+          <p>Welche Maus liegt angenehm in deiner Hand? Unterstützt dich eine Fußstütze beim Sitzen? Und welche Hilfsmittel bringen mehr Bewegung in deinen Arbeitsalltag?</p>
+          <p>Mit der ERGOthek ermöglicht das ZeTT, ergonomische Hilfsmittel unter realen Arbeitsbedingungen auszuprobieren. So kannst du herausfinden, welche Ausstattung zu dir und deinen Aufgaben passt.</p>
+          <p>Denn nicht jedes Hilfsmittel ist für jede Person gleichermaßen geeignet.</p>
+          <ul class="category-list">
+            <li>Sitzen und Abstützen</li>
+            <li>Maus und Tastatur</li>
+            <li>Bildschirm und Laptop</li>
+            <li>Bewegung und Entlastung</li>
+          </ul>
+          <a class="button" href="https://ergo-thek.booqableshop.com/collections/ergothek" target="_blank" rel="noopener noreferrer">ERGOthek entdecken</a>
+        </div>
+        <div class="example-result">
+          <span class="example-label">Praxisangebot des ZeTT</span>
+          <h3>Finde heraus, was zu dir passt</h3>
+          <p>Ergonomische Einstellungen und Arbeitsorganisation haben Vorrang. Ein Hilfsmittel kann eine passende Ergänzung sein, wenn es zu deiner Tätigkeit passt und sich im Alltag bewährt.</p>
+          <p><a href="https://ergo-thek.booqableshop.com/collections/ergothek" target="_blank" rel="noopener noreferrer">Zur vollständigen ERGOthek-Sammlung</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-muted" id="broschuere" aria-labelledby="brochure-title" hidden>
+      <div class="container brochure-grid">
+        <div class="brochure-cover">
+          <img id="brochure-cover" alt="Titelbild der Praxisbroschüre">
+        </div>
+        <div class="brochure-copy">
+          <p class="eyebrow">Wissen vertiefen</p>
+          <h2 id="brochure-title">Gesund und ergonomisch am Büroarbeitsplatz</h2>
+          <p>Was hilft wirklich gegen langes Sitzen? Wie lassen sich Bildschirm, Stuhl und Schreibtisch sinnvoll einstellen? Und wann lohnt sich eine ergonomische Maus?</p>
+          <p>Unsere Praxisbroschüre verbindet aktuelle wissenschaftliche Erkenntnisse mit konkreten Empfehlungen für den Büroalltag.</p>
+          <ul>
+            <li>Verständlich aufbereitete Forschungsergebnisse</li>
+            <li>Praktische Empfehlungen zur Arbeitsplatzgestaltung</li>
+            <li>Informationen zur ERGOthek</li>
+            <li>Arbeitsplatz-Check, Testbogen und Maßnahmenplan</li>
+          </ul>
+          <a class="button" id="brochure-online">Broschüre online lesen</a>
+          <a class="button button-outline" id="brochure-download" download>PDF herunterladen</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="grundlagen" aria-labelledby="sources-title">
       <div class="container">
-        <div class="notice">
-          Der Check ist eine unverbindliche Orientierungshilfe. Er
-          ersetzt keine Gefährdungsbeurteilung, arbeitsmedizinische
-          Vorsorge, augenärztliche Untersuchung oder individuelle
-          ergonomische Beratung.
+        <div class="section-heading">
+          <p class="eyebrow">Wissen und Einordnung</p>
+          <h2 id="sources-title">Wissenschaftliche Grundlagen</h2>
+          <p>Die Fragen orientieren sich an fachlichen Empfehlungen, Arbeitsschutzanforderungen und wissenschaftlicher Literatur. Sie bilden diese Quellen nicht vollständig ab und ergeben keinen validierten Messwert.</p>
         </div>
+        <div class="source-details" id="quellenliste"></div>
+        <p class="small-note">Arbeitsschutzanforderungen, wissenschaftliche Erkenntnisse und praktische Hinweise haben unterschiedliche Funktionen. Prüfe für verbindliche Anforderungen die jeweils geltenden Vorschriften und die Situation in deinem Betrieb.</p>
+      </div>
+    </section>
+
+    <section class="section section-muted" id="fragen" aria-labelledby="faq-title">
+      <div class="container">
+        <div class="section-heading">
+          <p class="eyebrow">Häufige Fragen</p>
+          <h2 id="faq-title">Gut zu wissen</h2>
+        </div>
+        <div class="faq-list">
+          <details><summary>Für wen eignet sich der Arbeitsplatz-Check?</summary><p>Für Beschäftigte mit Bildschirmarbeit, im Büro, Homeoffice oder an wechselnden Arbeitsplätzen. Auch Führungskräfte, Interessenvertretungen und Verantwortliche für gesunde Arbeit können ihn als Gesprächseinstieg nutzen.</p></details>
+          <details><summary>Was unterscheidet die beiden Checkvarianten?</summary><p>Der Schnellcheck umfasst zehn ausgewählte Kernfragen. Der ausführliche Check stellt alle 15 Hauptfragen und zeigt bei Bedarf passende Zusatzfragen.</p></details>
+          <details><summary>Kann ich den Check auch im Homeoffice durchführen?</summary><p>Ja. Beziehe die Fragen auf deinen üblichen Bildschirmarbeitsplatz, auch wenn dieser zu Hause oder an wechselnden Orten ist.</p></details>
+          <details><summary>Werden meine Antworten gespeichert?</summary><p>Nein. Antworten und gewählter Arbeitskontext bleiben während des laufenden Checks im Arbeitsspeicher deines Browsers. Sie werden nicht in URL, Cookies, Webspeicher oder einer Datenbank abgelegt.</p></details>
+          <details><summary>Ist der Check wissenschaftlich fundiert?</summary><p>Die Fragen sind fachlich und wissenschaftlich orientiert, aber kein wissenschaftlich validierter Fragebogen. Die Quellenübersicht erklärt die Grundlagen und Grenzen.</p></details>
+          <details><summary>Ersetzt der Check eine Gefährdungsbeurteilung?</summary><p>Nein. Er ersetzt weder die Gefährdungsbeurteilung des Betriebs noch arbeitsmedizinische Vorsorge, Diagnose oder individuelle ergonomische Beratung.</p></details>
+          <details><summary>Wie funktioniert die ERGOthek?</summary><p>Die ERGOthek ist ein Praxisangebot des ZeTT, in dem ergonomische Hilfsmittel unter Arbeitsbedingungen ausprobiert werden können. Informationen zu aktuellen Artikeln und Bedingungen findest du direkt in der ERGOthek.</p></details>
+          <details><summary>Kann ich meine Ergebnisse als PDF speichern?</summary><p>Ja. In der Auswertung kannst du über „Als PDF speichern“ den Druckdialog deines Browsers öffnen und dort als PDF sichern.</p></details>
+          <details><summary>Was mache ich bei bestehenden Beschwerden?</summary><p>Der Check stellt keine Diagnose. Wenn du Beschwerden hast, wende dich an die dafür zuständige betriebliche Ansprechperson oder eine medizinische Fachperson.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section cta-band" aria-labelledby="closing-title">
+      <div class="container">
+        <div class="section-heading">
+          <p class="eyebrow">Dein nächster Schritt</p>
+          <h2 id="closing-title">Beginne mit einer Frage, die für deinen Alltag wichtig ist</h2>
+          <p>Wähle einen Überblick oder nimm dir Zeit für die ausführliche Betrachtung.</p>
+        </div>
+        <a class="button button-light" href="#check-auswahl">Checkvariante auswählen</a>
       </div>
     </section>
   </main>
 
-  <footer>
-    <div class="container footer-content">
-      <div>
-        © 2026 ZeTT Gesunde Arbeit
-      </div>
-
-      <div class="footer-links">
-        <a href="checkup.html">Check-up</a>
-
-        <a
-          href="https://ergo-thek.booqableshop.com/collections/ergothek"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          ERGOthek
-        </a>
-
+  <footer class="site-footer">
+    <div class="container footer-row">
+      <span>© <span id="current-year">2026</span> ZeTT Gesunde Arbeit</span>
+      <nav class="footer-links" aria-label="Fußzeilennavigation">
         <a href="impressum.html">Impressum</a>
         <a href="datenschutz.html">Datenschutz</a>
-      </div>
+      </nav>
     </div>
   </footer>
 </body>
